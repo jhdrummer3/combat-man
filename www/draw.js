@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Sona Knockout: the pictures, drawn with a small "pen" that the Linux app (Cairo) and the
+// web app (canvas) both provide: rect, circle, ring, line, poly, text.
+// Pictures are only for sighted players: everything in them is also spoken.
+// Copyright (C) 2026 Carol and Josh (jhdrummer3). All drawings are original.
+"use strict";
+var KOD = (function () {
+var SKIN = [0.92, 0.75, 0.6], SKIN2 = [0.55, 0.36, 0.24], RED = [0.85, 0.12, 0.12], BLUE = [0.15, 0.3, 0.85], WHITE = [1, 1, 1], INK = [0.06, 0.06, 0.08], GOLD = [1, 0.82, 0.1], GREEN = [0.25, 0.8, 0.35];
+function boxer(p, x, floor, face, trunks, skin, pose, s) {
+  // face: 1 looks right, -1 looks left. pose: idle, punch, block, duck, down, slip
+  s = s || 1;
+  if (pose === "down") { p.rect(x - 60 * s, floor - 22 * s, 110 * s, 20 * s, skin); p.rect(x - 10 * s, floor - 24 * s, 34 * s, 22 * s, trunks); p.circle(x - 66 * s * face, floor - 14 * s, 16 * s, skin); return; }
+  var duck = pose === "duck" ? 30 * s : 0, lean = pose === "slip" ? 18 * s * face : 0;
+  var hip = floor - 120 * s + duck, sh = hip - 80 * s;
+  p.rect(x - 14 * s, hip, 12 * s, 112 * s - duck, skin); p.rect(x + 4 * s, hip, 12 * s, 112 * s - duck, skin);
+  p.rect(x - 18 * s, hip - 6 * s, 38 * s, 40 * s, trunks); p.rect(x - 18 * s, hip - 8 * s, 38 * s, 6 * s, WHITE);
+  p.poly([[x - 24 * s + lean, sh], [x + 26 * s + lean, sh], [x + 18 * s, hip], [x - 16 * s, hip]], skin);
+  p.circle(x + lean, sh - 22 * s, 20 * s, skin);
+  p.circle(x + lean + 8 * s * face, sh - 26 * s, 3 * s, INK);
+  var gx = x + lean + 30 * s * face, gy = sh + 6 * s;
+  if (pose === "punch") { p.line(x + lean + 10 * s * face, sh + 10 * s, x + lean + 78 * s * face, sh - 8 * s, skin, 10 * s); p.circle(x + lean + 84 * s * face, sh - 8 * s, 13 * s, trunks); p.circle(gx - 12 * s * face, gy + 10 * s, 12 * s, trunks); }
+  else if (pose === "block") { p.circle(x + lean + 16 * s * face, sh - 26 * s, 13 * s, trunks); p.circle(x + lean + 26 * s * face, sh - 10 * s, 13 * s, trunks); }
+  else { p.circle(gx, gy - 12 * s, 12 * s, trunks); p.circle(gx - 16 * s * face, gy + 6 * s, 12 * s, trunks); }
+}
+function bar(p, x, y, w, label, v, c, contrast) {
+  p.text(label, x, y - 4, 13, contrast ? [1, 1, 0] : WHITE);
+  p.rect(x, y, w, 12, [0.25, 0.25, 0.28]); p.rect(x, y, w * Math.max(0, Math.min(1, v / 100)), 12, v < 30 ? RED : c);
+}
+function ring(p, f, w, h, contrast) {
+  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.07, 0.07, 0.12]);
+  // Crowd and lights.
+  if (!contrast) for (var i = 0; i < 70; i++) { var cx = (i * 97) % w, cy = 110 + ((i * 53) % 90); p.circle(cx, cy, 7, [0.18 + (i % 3) * 0.05, 0.16, 0.2]); }
+  var floor = h - 40;
+  p.rect(30, floor, w - 60, 20, contrast ? [0.3, 0.3, 0.3] : [0.85, 0.85, 0.88]); p.rect(30, floor + 20, w - 60, 20, contrast ? [0.2, 0.2, 0.2] : [0.15, 0.25, 0.55]);
+  p.rect(36, floor - 190, 12, 190, [0.6, 0.6, 0.65]); p.rect(w - 48, floor - 190, 12, 190, [0.6, 0.6, 0.65]);
+  [60, 110, 160].forEach(function (y, k) { p.line(42, floor - y, w - 42, floor - y, [RED, WHITE, BLUE][k], 4); });
+  // The two boxers: closer together when they are up close.
+  var gap = [130, 230, 330][f.distance], mid = w / 2;
+  var yx = mid - gap / 2, tx = mid + gap / 2;
+  var yPose = f.phase === "down" && f.down === f.you ? "down" : f.you.block ? "block" : f.you.def === "duck" ? "duck" : f.you.def ? "slip" : f.t < f.you.busyUntil ? "punch" : "idle";
+  var tPose = f.phase === "down" && f.down === f.them ? "down" : f.attack && f.attack.at - f.t < 0.15 ? "punch" : f.t < f.them.busyUntil ? "punch" : "idle";
+  boxer(p, yx, floor, 1, RED, SKIN, yPose, 1);
+  boxer(p, tx, floor, -1, BLUE, SKIN2, tPose, 1);
+  if (f.attack) { var side = f.attack.side, ax = mid + side * 40; p.ring(ax, floor - 200, 14, GOLD, 4); p.text("!", ax, floor - 193, 20, GOLD, "center"); }
+  // Scoreboard.
+  p.rect(0, 0, w, 96, contrast ? [0, 0, 0] : [0.02, 0.02, 0.05]);
+  bar(p, 20, 30, w * 0.3, "YOU  health", f.you.hp, GREEN, contrast); bar(p, 20, 66, w * 0.3, "stamina", f.you.stam, GOLD, contrast);
+  bar(p, w * 0.66, 30, w * 0.3, "HIM  health", f.them.hp, GREEN, contrast); bar(p, w * 0.66, 66, w * 0.3, "stamina", f.them.stam, GOLD, contrast);
+  var left = Math.max(0, Math.ceil(f.roundLen - f.clock)), mm = Math.floor(left / 60), ss = ("0" + (left % 60)).slice(-2);
+  p.text("ROUND " + f.round + " / " + f.rounds, w / 2, 34, 18, contrast ? [1, 1, 0] : WHITE, "center");
+  p.text(f.phase === "down" ? "COUNT " + f.count : mm + ":" + ss, w / 2, 74, 28, f.phase === "down" ? RED : GOLD, "center");
+}
+function drill(p, d, w, h, contrast) {
+  p.rect(0, 0, w, h, contrast ? [0, 0, 0] : [0.18, 0.16, 0.15]);
+  p.rect(0, h - 60, w, 60, contrast ? [0.2, 0.2, 0.2] : [0.4, 0.3, 0.22]);
+  var cx = w / 2, fl = h - 60;
+  if (d.id === "speedbag") { p.rect(cx - 90, 60, 180, 16, [0.45, 0.3, 0.2]); p.line(cx, 76, cx, 100, WHITE, 3); p.circle(cx, 140, 40, RED); boxer(p, cx - 120, fl, 1, RED, SKIN, d.hit ? "punch" : "block", 0.9); }
+  else if (d.id === "heavybag") { p.line(cx + 40, 30, cx + 40, 80, [0.6, 0.6, 0.6], 4); p.rect(cx + 5, 80, 70, 200, [0.55, 0.12, 0.12]); boxer(p, cx - 110, fl, 1, RED, SKIN, d.wind ? "idle" : "punch", 1);
+    if (d.wind) { var k = Math.min(1, d.wind.t / d.wind.len); p.rect(30, 30, 30, 200, [0.3, 0.3, 0.3]); p.rect(30, 30 + 200 * (1 - k), 30, 200 * k, k > 0.9 ? GREEN : GOLD); } }
+  else if (d.id === "rope") { boxer(p, cx, fl - (d.hit ? 20 : 0), 1, RED, SKIN, "idle", 1); var a = (d.t / Math.max(0.3, d.beat)) * Math.PI * 2; p.ring(cx, fl - 130, 110 + Math.sin(a) * 10, [0.9, 0.9, 0.9], 3); }
+  else if (d.id === "mitts") { boxer(p, cx - 90, fl, 1, RED, SKIN, "punch", 1); boxer(p, cx + 90, fl, -1, [0.2, 0.2, 0.2], SKIN2, "block", 1); if (d.call) p.text(d.call[0].toUpperCase(), cx, 60, 34, GOLD, "center"); }
+  var left = Math.max(0, Math.ceil(d.len - d.t));
+  p.text(d.phase === "intro" ? "PRESS SPACE" : left + " s", 20, 40, 26, GOLD);
+  p.text("Score " + (Math.round(d.score * 10) / 10) + " of " + d.tries, w - 20 - 160, 40, 20, WHITE);
+}
+function canvasPen(ctx) {
+  var css = function (c) { return "rgb(" + Math.round(c[0] * 255) + "," + Math.round(c[1] * 255) + "," + Math.round(c[2] * 255) + ")"; };
+  return {
+    rect: function (x, y, w, h, c) { ctx.fillStyle = css(c); ctx.fillRect(x, y, w, h); },
+    circle: function (x, y, r, c) { ctx.fillStyle = css(c); ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, 2 * Math.PI); ctx.fill(); },
+    ring: function (x, y, r, c, w) { ctx.strokeStyle = css(c); ctx.lineWidth = w || 2; ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, 2 * Math.PI); ctx.stroke(); },
+    line: function (x1, y1, x2, y2, c, w) { ctx.strokeStyle = css(c); ctx.lineWidth = w || 2; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); },
+    poly: function (pts, c) { ctx.fillStyle = css(c); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.fill(); },
+    text: function (s, x, y, size, c, align) { ctx.fillStyle = css(c); ctx.font = "bold " + Math.max(8, size) + "px sans-serif"; ctx.textAlign = align === "center" ? "center" : "left"; ctx.fillText(s, x, y); }
+  };
+}
+return { ring: ring, drill: drill, canvasPen: canvasPen };
+})();
+if (typeof module !== "undefined") module.exports = KOD;
