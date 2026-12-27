@@ -101,4 +101,23 @@ test("buttons keep their number and place", () => {
   const c = KO.newCareer("Kid", "orthodox", 1), f = KO.newFight(c, c.opponents[0], {});
   const n = KO.fightButtons(f).length; f.phase = "down"; assert.strictEqual(KO.fightButtons(f).length, n);
 });
+test("the tutorial: every step waits for the right key, and the practice counts", () => {
+  const c = KO.newCareer("Kid", "orthodox", 1), x = KO.newTutorial(c);
+  let ev = KO.tutorialStart(x); assert(/Welcome to the gym/.test(ev[0].say));
+  const answer = { jab: "jab", cross: "cross", hook: "hook", upper: "upper", body: "body" };
+  let guard = 0, wrongSeen = false;
+  while (!x.over && guard++ < 20000) {
+    ev = KO.tutorialTick(x, 0.05, false);
+    if (x.phase === "wait") {
+      const s = KO.TUTORIAL[x.step];
+      if (!wrongSeen && s.wrong) { const w = KO.tutorialKey(x, "jab"); wrongSeen = w.some(e => e.say === s.wrong); }
+      for (let i = 0; i < (s.times || 1); i++) KO.tutorialKey(x, s.want[0]);
+      if (s.then) KO.tutorialKey(x, s.then[0]);
+    }
+    if (x.phase === "practice" && x.practice.att && !x.practice.att.done && x.practice.att.at - x.t < 0.5) {
+      const k = x.practice.att.kind; KO.tutorialKey(x, k === "jab" || k === "cross" ? "slipL" : k === "upper" ? "lean" : k === "body" ? "blockOn" : "duck");
+    }
+  }
+  assert(x.over && c.tutorial === true, "finished"); assert(wrongSeen, "a wrong key gets a hint"); assert.strictEqual(x.good, 6, "made him miss all six");
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

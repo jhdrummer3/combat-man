@@ -331,7 +331,7 @@ class Win {
     if (!this.career) { this.newBoxerPage(); return; }
     const c = this.career, opp = KO.nextOpponent(c), ci = KO.CIRCUITS[c.circuit];
     const next = KO.careerOver(c) ? "You are the world champion! Defend your title in a quick fight, or start a new career." : "Next fight: " + opp.name + ", " + opp.nick + ", a " + KO.STYLES[opp.style].name + ". " + ci.rounds + " rounds on " + ci.name + ".";
-    const fightB = KO.careerOver(c) ? null : this.button("_1. Fight " + opp.name, () => this.startFight(opp, false), "Key 1");
+    const fightB = KO.careerOver(c) ? null : this.button("_1. Fight " + opp.name, () => this.beforeFight(() => this.startFight(opp, false)), "Key 1");
     if (fightB) fightB.get_style_context().add_class("main");
     const hist = c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."];
     const items = [this.label(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money", true), this.label(next, "", true), fightB,
@@ -339,7 +339,8 @@ class Win {
       this.button("_3. Rest a week", () => { const t = KO.rest(c); this.persist(); this.homePage(t); }, "Key 3"),
       this.button("_4. Shop: gear", () => this.shopPage(), "Key 4"),
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(["", "Fight history:"], hist)), "Key 5"),
-      this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.quickPage(), "Key 6"),
+      this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.beforeFight(() => this.quickPage()), "Key 6"),
+      this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
       this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
       this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Quit", () => this.quit())];
     this.page("home", c.name, items, fightB || items[3]);
@@ -385,11 +386,31 @@ class Win {
   }
   go() { this.last = GLib.get_monotonic_time(); if (!this.timer) this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 15, () => this.tick()); }
   act(i) { const def = this.liveButtonsFor ? this.liveButtonsFor()[i] : null; if (def) this.key(def.action); }
-  key(a) { if (this.fight) this.run(KO.fightKey(this.fight, a)); else if (this.drill) this.run(KO.drillKey(this.drill, a)); }
+  key(a) { if (this.fight) this.run(KO.fightKey(this.fight, a)); else if (this.drill) this.run(KO.drillKey(this.drill, a)); else if (this.tut) this.run(KO.tutorialKey(this.tut, a)); }
+  // ---- The tutorial, offered before the first fight
+  beforeFight(go) {
+    const c = this.career; if (c.tutorial || c.skippedTutorial) { go(); return; }
+    const take = this.button("_Take the tutorial with your trainer (about five minutes)", () => this.startTutorial(go)); take.get_style_context().add_class("main");
+    this.page("offer", "Before your first fight", [this.label("Your trainer can teach you every sound and every key, one step at a time, before you step into the ring. You can take it again any time from the home screen.", "", true),
+      take, this.button("_Skip it and go to the arena", () => { c.skippedTutorial = true; this.persist(); go(); }), this.button("_Back", () => this.homePage())], take, () => this.homePage());
+    this.say("Before your first fight: would you like the tutorial with your trainer? It teaches every sound and key. Take the tutorial, or skip it and go to the arena.", true);
+  }
+  startTutorial(after) {
+    this.speaker.stop(); this.booth.stop(); this.fight = null; this.drill = null;
+    const x = KO.newTutorial(this.career); x.after = after; this.tut = x;
+    const flow = new Gtk.FlowBox({ selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 2, homogeneous: true });
+    this.liveButtonsFor = () => KO.tutorialButtons(x);
+    this.liveButtons = KO.tutorialButtons(x).map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); return b; });
+    const leave = () => { this.stopAll(); this.tut = null; this.homePage(); };
+    this.page("tutorial", "Tutorial with your trainer", [this.label("Listen to your trainer and press the key they ask for. R repeats. Escape leaves the tutorial.", "", true), flow, this.button("_Leave the tutorial (Escape)", leave)], this.liveButtons[0], leave);
+    this.area = null;
+    this.run(KO.tutorialStart(x));
+    this.go();
+  }
   tick() {
-    if (!this.fight && !this.drill) { this.timer = 0; return false; }
+    if (!this.fight && !this.drill && !this.tut) { this.timer = 0; return false; }
     const now = GLib.get_monotonic_time(), dt = Math.min(0.1, (now - this.last) / 1e6); this.last = now;
-    if (this.fight) this.run(KO.fightTick(this.fight, dt, this.booth.busy())); else this.run(KO.drillTick(this.drill, dt, this.booth.busy()));
+    if (this.fight) this.run(KO.fightTick(this.fight, dt, this.booth.busy())); else if (this.drill) this.run(KO.drillTick(this.drill, dt, this.booth.busy())); else this.run(KO.tutorialTick(this.tut, dt, this.booth.busy()));
     return true;
   }
   run(evs) {
@@ -400,11 +421,12 @@ class Win {
       if (e.music) this.sounds.music(e.music);
       if (e.say) { if (e.who === "help") this.say(e.say, e.urgent); else this.booth.add(e.say, e.who, e.urgent); }
     }
-    if ((this.pageId === "fight" || this.pageId === "drill") && this.liveButtonsFor) {
+    if ((this.pageId === "fight" || this.pageId === "drill" || this.pageId === "tutorial") && this.liveButtonsFor) {
       this.liveButtonsFor().forEach((def, i) => { const b = this.liveButtons[i]; if (b && b.get_label() !== def.label) { b.set_label(def.label); this.name(b, def.label); } });
       if (this.area) this.area.queue_draw();
     }
-    const f = this.fight, d = this.drill;
+    const f = this.fight, d = this.drill, x = this.tut;
+    if (x && x.over && !x.shown) { x.shown = true; this.persist(); const wait = () => { if (this.tut !== x) return false; if (this.booth.busy()) return true; this.stopAll(); this.tut = null; x.after(); return false; }; GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, wait); }
     if (f && f.over && !f.shown) { f.shown = true; this.persist(); GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => { if (this.fight === f) this.afterFight(); return false; }); }
     if (d && d.over && !d.shown) { d.shown = true; this.persist(); GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => { if (this.drill === d) this.gymPage(d.summary); return false; }); }
   }
@@ -463,7 +485,7 @@ class Win {
   // ---- Keys
   onKey(ev, down) {
     const name = Gdk.keyval_name(ev.get_keyval()[1]) || "", S = this.S;
-    const live = this.pageId === "fight" || this.pageId === "drill";
+    const live = this.pageId === "fight" || this.pageId === "drill" || this.pageId === "tutorial";
     if (!down) { if (live && name === "space" && this.fight && this.fight.phase === "round") { this.key("blockOff"); return true; } return false; }
     if (name === "F1") { this.helpPage(); return true; }
     if (name === "F2") { S.speech = !S.speech; this.persist(); this.speaker.say(S.speech ? "App voice on." : "App voice off.", true, S.rate); return true; }
@@ -474,13 +496,14 @@ class Win {
     if (ev.get_state()[1] & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)) return false;
     const k = name.length === 1 ? name.toLowerCase() : name;
     if (this.pageId === "home" && this.career) {
-      const c = this.career, map = { "1": () => !KO.careerOver(c) && this.startFight(KO.nextOpponent(c), false), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.quickPage(), "7": () => this.settingsPage() };
+      const c = this.career, map = { "1": () => !KO.careerOver(c) && this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()) };
       if (map[k]) { map[k](); return true; } return false;
     }
     if (!live) return false;
     if (this.held && this.held === name) return true;   // a key held down repeats; count it once
     this.held = name; GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => { this.held = null; return false; });
     if (k === "space" || k === "Return" || k === "KP_Enter") { this.key(this.fight && this.fight.phase === "round" && k === "space" ? "blockOn" : "space"); return true; }
+    if (this.tut && k === "r") { this.key("repeat"); return true; }
     const map = { j: "jab", k: "cross", u: "hook", i: "hook2", o: "upper", m: "body", c: "clinch", s: "status", Left: "slipL", Right: "slipR", Down: "duck", Up: "forward", Page_Down: "back", Shift_L: "lean", Shift_R: "lean" };
     if (map[k]) { this.key(map[k]); return true; }
     return false;
@@ -495,6 +518,15 @@ async function selfTest(w) {
   const shots = GLib.getenv("BP_SHOTS");
   const shot = async name => { if (!shots) return; await pause(300); while (Gtk.events_pending()) Gtk.main_iteration(); const gw = w.win.get_window(), pb = Gdk.pixbuf_get_from_window(gw, 0, 0, gw.get_width(), gw.get_height()); if (pb) pb.savev(GLib.build_filenamev([shots, name + ".png"]), "png", [], []); };
   w.newBoxerPage(); w.nameEntry.set_text("Test Kid"); w.makeButton.clicked(); must(w.career && w.career.name === "Test Kid", "boxer"); await shot("l1-home");
+  w.beforeFight(() => {}); must(w.pageId === "offer", "the tutorial is offered first");
+  w.startTutorial(() => w.homePage());
+  for (let i = 0; i < 4000 && w.tut && !w.tut.over; i++) {
+    const x = w.tut, st = KO.TUTORIAL[x.step];
+    if (x.phase === "wait") { for (let n = 0; n < (st.times || 1); n++) w.key(st.want[0]); if (st.then) w.key(st.then[0]); }
+    if (x.phase === "practice" && x.practice.att && !x.practice.att.done) { const kk = x.practice.att.kind; w.key(kk === "jab" || kk === "cross" ? "slipL" : kk === "upper" ? "lean" : kk === "body" ? "blockOn" : "duck"); }
+    w.booth.stop(); w.run(KO.tutorialTick(x, 0.3, false)); await pause(5);
+  }
+  must(w.career.tutorial === true, "tutorial finished"); await pause(1200); must(w.pageId === "home", "home after the tutorial " + w.pageId);
   const calls = parseInt(GLib.getenv("BP_SELFTEST_CALLS") || "0", 10);
   w.startFight(KO.nextOpponent(w.career), false); const f = w.fight; f.roundLen = 20;
   if (calls) for (let i = 0; i < 2400 && w.booth.spoken < calls; i++) await pause(50);
