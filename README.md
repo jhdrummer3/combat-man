@@ -4,6 +4,13 @@ A boxing career, from your first amateur bout to a world title. Fight in real ti
 sound, train in the gym between fights, buy gear, and hear every fight called by AI
 announcers. Made for blind and sighted players alike. For Windows, Linux and Android.
 
+## A tutorial first
+
+Before your first fight, your trainer offers a tutorial: every punch key, then every warning
+sound and the right defense for it, counters, getting up from a knockdown, status, clinches and
+footwork, and a short practice where six punches come at you. Every step waits for you, and a
+wrong key gets a tip. It is on the home screen any time (key 8).
+
 ## Fighting by sound
 
 Use headphones: you hear your opponent's punches coming from the left, the right, or

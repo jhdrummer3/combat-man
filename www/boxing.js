@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.0.0";
+var VERSION = "1.1.0";
 var NAME = "Sona Knockout";
 
 function makeRng(seed) {
@@ -545,6 +545,96 @@ function drillButtons(d) {
   return [{ action: "space", label: d.phase === "intro" ? "Begin (Space)" : d.id === "heavybag" ? "Punch at the top (Space)" : "Hit on the beat (Space)" }];
 }
 
+
+// ---- The tutorial: your trainer teaches you, one step at a time, before your first fight ---------------------
+// Each step says what to do (and plays the sound, if there is one), then waits for the right key.
+var TUTORIAL = [
+  { say: "Welcome to the gym! I'm your trainer, and I'll teach you everything before your first fight. Put on headphones if you can: punches come from the left, the right, or straight ahead. Press Space when you're ready.", want: ["space", "blockOn", "go"] },
+  { say: "First, your punches. Press J to throw a jab: quick and straight.", want: ["jab"], ok: "Nice jab!" },
+  { say: "Press K for your right hand: harder, and a little slower.", want: ["cross"], ok: "Good right hand!" },
+  { say: "U throws a left hook, and I throws a right hook. Hooks only land up close. Press U or I.", want: ["hook", "hook2"], ok: "That's a hook." },
+  { say: "O is the uppercut, your hardest punch, from underneath. Press O.", want: ["upper"], ok: "Uppercut!" },
+  { say: "M is a body shot. Body shots wear him out. Press M.", want: ["body"], ok: "To the body. Good." },
+  { say: "Now defense. Every punch he throws makes a warning sound first. Listen. This sharp snap straight ahead means a jab or a right hand is coming. Slip it: press the Left arrow or the Right arrow.", sound: "cue_straight", pan: 0, want: ["slipL", "slipR"], ok: "Slipped it!", wrong: "For a straight punch, slip with Left or Right arrow." },
+  { say: "This swoosh comes from one side. It's a hook. This one comes from your left. Duck under it: press the Down arrow.", sound: "cue_hook", pan: -0.9, want: ["duck"], ok: "Ducked it!", wrong: "For a hook, duck with the Down arrow." },
+  { say: "Another hook, from your right this time. Duck.", sound: "cue_hook", pan: 0.9, want: ["duck"], ok: "Good!", wrong: "A hook: Down arrow to duck." },
+  { say: "This rising whoop is an uppercut. Never duck an uppercut: you'd walk right into it. Lean back: press Shift.", sound: "cue_upper", pan: 0, want: ["lean"], ok: "Leaned away from it!", wrong: "For an uppercut, lean back with Shift." },
+  { say: "This low thump is a body shot. Block it: press Space. In a fight you hold Space down to keep your guard up.", sound: "cue_body", pan: 0, want: ["blockOn", "space"], ok: "Blocked!", wrong: "For a body shot, block with Space." },
+  { say: "Here's the secret of boxing: make him miss, then punch right away. That's a counter, and it hits much harder. Slip this jab, then press J at once.", sound: "cue_straight", pan: 0, want: ["slipL", "slipR"], then: ["jab", "cross", "hook", "hook2", "upper", "body"], ok: "Beautiful counter!", wrong: "First slip with Left or Right arrow, then punch." },
+  { say: "If you get knocked down, the referee counts to ten. Press Space again and again to get back up before ten. Try it: press Space five times.", want: ["space", "blockOn"], times: 5, ok: "You're up!" },
+  { say: "During a fight, S tells you the round, the clock, and both boxers' health and stamina. Press S.", want: ["status"], ok: "In a fight you'd hear it all now." },
+  { say: "When you're hurt, C clinches: you hold on, and the referee breaks you up. It buys you a breather. Press C.", want: ["clinch"], ok: "Good. Use it when you're in trouble." },
+  { say: "On Pro and Champion, distance matters. The Up arrow steps in close, and Page Down steps back. Hooks and uppercuts only land up close. Press the Up arrow.", want: ["forward"], ok: "You're in close." },
+  { say: "Now let's put it together, slowly. I'll throw six punches at you. Listen for each warning and make me miss.", practice: 6, ok: "" },
+  { say: "That's everything! Remember: listen, make him miss, then counter. Watch your stamina. Your trainer will help between rounds, and F1 has all the keys. Let's go win some fights!", done: true }
+];
+function newTutorial(c) { return { c: c, step: 0, t: 0, phase: "say", wait: 0, count: 0, stage: 0, rng: makeRng(Date.now() & 0x7fffffff), over: false, practice: null, good: 0 }; }
+function tutorialStart(x) { x.step = 0; return tutStep(x); }
+function tutStep(x) {
+  var s = TUTORIAL[x.step], ev = [sayEv(s.say, "trainer", true)];
+  x.count = 0; x.stage = 0; x.phase = "listen"; x.wait = 0.6;
+  if (s.done) { x.over = true; x.c.tutorial = true; ev.push(sndEv("bell", 0, 0.8)); return ev; }
+  if (s.practice) { x.practice = { left: s.practice, next: 0, att: null }; x.phase = "practice"; }
+  return ev;
+}
+function tutorialTick(x, dt, busy) {
+  var ev = [], s = TUTORIAL[x.step];
+  if (x.over) return ev;
+  x.t += dt;
+  if (busy && x.phase !== "practice") return ev;
+  if (x.phase === "listen") { x.wait -= dt; if (x.wait <= 0) { x.phase = "wait"; if (s.sound) ev.push(sndEv(s.sound, s.pan || 0, 1)); } return ev; }
+  if (x.phase === "next") { x.wait -= dt; if (x.wait <= 0) { x.step++; return tutStep(x); } return ev; }
+  if (x.phase === "practice") {
+    var p = x.practice;
+    if (busy && !p.att) return ev;
+    if (!p.att && x.t >= p.next) {
+      if (p.left <= 0) { x.phase = "next"; x.wait = 0.3; return [sayEv("You made me miss " + x.good + " of " + s.practice + ". " + (x.good >= 4 ? "Excellent!" : "Keep practicing in the gym's sparring."), "trainer")]; }
+      var kind = x.rng.pick(["jab", "cross", "hook", "hook2", "upper", "body"]), side = kind === "hook" ? -1 : kind === "hook2" ? 1 : 0;
+      var cue = kind === "jab" || kind === "cross" ? "cue_straight" : kind === "upper" ? "cue_upper" : kind === "body" ? "cue_body" : "cue_hook";
+      p.att = { kind: kind, at: x.t + 1.3, done: false }; p.left--;
+      return [sndEv(cue, side * 0.9, 1)];
+    }
+    if (p.att && x.t > p.att.at + 0.2) {
+      var a = p.att; p.att = null; p.next = x.t + 1.6;
+      if (!a.done) return [sndEv("hit_head", 0, 0.7), sayEv("Too late. That was " + tutWord(a.kind) + ".", "trainer", true)];
+    }
+  }
+  return ev;
+}
+function tutWord(k) { return k === "jab" || k === "cross" ? "a straight punch: slip it" : k === "upper" ? "an uppercut: lean back" : k === "body" ? "a body shot: block" : "a hook: duck"; }
+function tutRight(k, a) { return (k === "jab" || k === "cross") ? (a === "slipL" || a === "slipR" || a === "blockOn") : k === "upper" ? (a === "lean" || a === "blockOn") : k === "body" ? a === "blockOn" : (a === "duck" || a === "blockOn"); }
+function tutorialKey(x, a) {
+  var s = TUTORIAL[x.step], ev = [];
+  if (x.over) return ev;
+  if (a === "repeat") { x.phase = "listen"; x.wait = 0.4; return [sayEv(s.say, "trainer", true)]; }
+  if (a === "space" && x.step === 0) a = "blockOn";
+  if (x.phase === "practice") {
+    var p = x.practice; if (!p.att || p.att.done) return ev;
+    p.att.done = true;
+    if (tutRight(p.att.kind, a)) { x.good++; return [sndEv("whiff", 0, 0.8), sayEv("Good!", "trainer", true)]; }
+    return [sndEv("hit_head", 0, 0.7), sayEv("Not that. That was " + tutWord(p.att.kind) + ".", "trainer", true)];
+  }
+  if (x.phase !== "wait") return ev;
+  if (x.stage === 1) {
+    if (s.then.indexOf(a) >= 0) { x.phase = "next"; x.wait = 0.4; return [sndEv("hit_heavy", 0, 0.9), sayEv(s.ok, "trainer", true)]; }
+    return [sayEv("Now punch: J, K, U, I, O or M.", "trainer", true)];
+  }
+  if (s.want.indexOf(a) >= 0) {
+    x.count++;
+    var snd = /^(jab|cross|hook|hook2|upper|body)$/.test(a) ? sndEv("mitt", 0, 1) : a === "blockOn" ? sndEv(s.sound ? "block" : "getup", 0, 0.9) : sndEv(/slip|duck|lean/.test(a) ? "whiff" : "click", 0, 0.8);
+    if (s.times && x.count < s.times) return [snd];
+    if (s.then) { x.stage = 1; return [snd]; }
+    x.phase = "next"; x.wait = 0.4;
+    return s.ok ? [snd, sayEv(s.ok, "trainer", true)] : [snd];
+  }
+  if (/^(jab|cross|hook|hook2|upper|body|slipL|slipR|duck|lean|blockOn|space|status|clinch|forward|back)$/.test(a)) return [sndEv("trip", 0, 0.3), sayEv(s.wrong || "Not quite. Listen again: press R to repeat.", "trainer", true)];
+  return ev;
+}
+function tutorialButtons(x) {
+  return [{ action: "jab", label: "Jab (J)" }, { action: "cross", label: "Right hand (K)" }, { action: "hook", label: "Left hook (U)" }, { action: "upper", label: "Uppercut (O)" }, { action: "body", label: "Body shot (M)" },
+    { action: "slipL", label: "Slip left (Left)" }, { action: "slipR", label: "Slip right (Right)" }, { action: "duck", label: "Duck (Down)" }, { action: "lean", label: "Lean back (Shift)" }, { action: "blockOn", label: "Block, or go on (Space)" },
+    { action: "status", label: "Status (S)" }, { action: "clinch", label: "Clinch (C)" }, { action: "forward", label: "Step in (Up)" }, { action: "repeat", label: "Repeat (R)" }];
+}
 var HELP_TEXT = [
   NAME + " " + VERSION + ": a boxing career, from your first amateur bout to a world title, called by AI announcers. For blind and sighted players. Use headphones: you hear your opponent's punches coming from the left, the right, or straight on.",
   "Fighting. Every punch he throws gives a warning sound first, then lands a moment later. A sharp snap straight ahead is a jab or right hand: slip it with the Left or Right arrow, or block. A swoosh from one side is a hook: duck it with the Down arrow. A rising whoop is an uppercut: lean back with Shift. A low thump is a body shot: block it. Make him miss, and your next punch is a counter that hits much harder.",
@@ -553,6 +643,7 @@ var HELP_TEXT = [
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
+  "The tutorial on the home screen teaches every sound and key, step by step, with your trainer. It is offered before your first fight.",
   "Keys anywhere: F1 help, F2 app voice, F3 sounds, F4 crowd, Escape back. Every key also has a button."
 ].join("\n\n");
 
@@ -560,7 +651,8 @@ return {
   VERSION: VERSION, NAME: NAME, LEVELS: LEVELS, STYLES: STYLES, CIRCUITS: CIRCUITS, GEAR: GEAR, PUNCHES: PUNCHES, DRILLS: DRILLS, HELP_TEXT: HELP_TEXT,
   makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
   newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,
-  newDrill: newDrill, drillStart: drillStart, drillTick: drillTick, drillKey: drillKey, drillButtons: drillButtons
+  newDrill: newDrill, drillStart: drillStart, drillTick: drillTick, drillKey: drillKey, drillButtons: drillButtons,
+  TUTORIAL: TUTORIAL, newTutorial: newTutorial, tutorialStart: tutorialStart, tutorialTick: tutorialTick, tutorialKey: tutorialKey, tutorialButtons: tutorialButtons
 };
 })();
 if (typeof module !== "undefined") module.exports = KO;
