@@ -56,6 +56,8 @@ function play(name, pan, vol) {
   if (!sbuf[name]) sbuf[name] = toBuffer(SK.make(name));
   playBuf(sbuf[name], (vol === undefined ? 1 : vol) * S.volume / 100, pan);
 }
+// Make the punch sounds ahead, one every 30 milliseconds, so the first hit of each kind has no delay.
+function warm(names) { if (TEST || !S.sounds) return; const n = names.find(x => !sbuf[x]); if (!n) return; sbuf[n] = toBuffer(SK.make(n)); setTimeout(() => warm(names), 30); }
 function music(name) { if (!S.music || TEST) return; play(name, 0, 0.9); }
 function crowd(level) {
   if (TEST) return;
@@ -193,7 +195,8 @@ function homePage(note) {
     para(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money"), para(next),
     fightB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
     btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
-    btn("6. Quick fight: an exhibition, nothing at stake", () => beforeFight(quickPage), "", "6"), btn("7. Settings", settingsPage, "", "7"),
+    btn("6. Quick fight: an exhibition, nothing at stake", () => beforeFight(quickPage), "", "6"),
+    btn("9. Challenges: special fights with a goal (" + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done)", () => beforeFight(challengesPage), "", "9"), btn("7. Settings", settingsPage, "", "7"),
     btn("8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => startTutorial(homePage), "", "8"), btn("Help", helpPage, "", "F1"),
     btn("Start a new career", newBoxerPage), WINDOWS ? btn("Quit", () => host.call("quit", {})) : null
   ], fightB || $("main").querySelector("button"));
@@ -204,19 +207,26 @@ function listPage(title, lines, back) {
   page("list", title, lines.map(l => l ? para(l) : el("p", { text: " " })).concat([b]), null, back || homePage);
   say(title + ". " + lines.slice(0, 2).join(" ") + " Use Tab or your screen reader to read on.", true);
 }
+function challengesPage(note) {
+  stopAll(); fight = null;
+  const c = career, items = KO.challengeLines(c).map(l => btn(l.label, () => startFight(KO.challengeOpponent(l.id), false, false, l.id)));
+  page("challenges", "Challenges", [para(KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. The first time you meet a goal, you earn money and a stat goes up by 2. They do not count on your record.", "money"), ...items, btn("Back", homePage)], items[0], homePage);
+  say((note ? note + " " : "") + "Challenges. " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. Choose one.", true);
+}
 function quickPage() {
   const rng = KO.makeRng(Date.now() & 0x7fffffff);
   const picks = [["An easy opponent", 30], ["A tough opponent", 55], ["A world-class opponent", 80]].map(([label, lvl]) => btn(label, () => { const o = KO.newOpponent(rng, lvl, {}); o.circuit = lvl > 70 ? 3 : lvl > 50 ? 2 : 1; startFight(o, false, true); }));
-  page("quick", "Quick fight", [para("An exhibition: it does not count on your record and pays nothing. Rounds: " + 3 + "."), ...picks, btn("Back", homePage)], picks[0], homePage);
+  page("quick", "Quick fight", [para("An exhibition: it does not count on your record and pays nothing. Rounds: " + 4 + "."), ...picks, btn("Back", homePage)], picks[0], homePage);
   say("Quick fight. Choose your opponent.", true);
 }
 
 // ---- The fight -------------------------------------------------------------------------------------------------------
 let fight = null, drill = null, tut = null, timer = 0, lastT = 0, canvas = null, buttons = [];
-function startFight(opp, sparring, quick) {
+function startFight(opp, sparring, quick, challenge) {
   hush(); booth.stop();
-  fight = KO.newFight(career, opp, { level: S.level, roundLen: S.roundLen, sparring: !!sparring, rounds: quick ? 3 : undefined, seed: (Date.now() & 0x7fffffff) || 1 });
+  fight = KO.newFight(career, opp, { level: S.level, roundLen: S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, seed: (Date.now() & 0x7fffffff) || 1 });
   fight.quick = !!quick;
+  warm(SK.SOUND_NAMES.filter(n => /^(hit_|block|whiff|thud)/.test(n)));
   fightPage();
   run(KO.fightStart(fight));
   lastT = performance.now(); timer = setInterval(tick, 20);
@@ -288,8 +298,8 @@ function stopAll() { if (timer) clearInterval(timer); timer = 0; booth.stop(); c
 function leaveFight() { const f = fight; stopAll(); fight = null; homePage(f && !f.over ? "The fight was called off. Nothing counts." : undefined); }
 function afterFight() {
   const f = fight; stopAll();
-  const title = f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.";
-  const next = btn(f.sparring ? "Back to the gym" : "Home", f.sparring ? gymPage : homePage, "main");
+  const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
+  const next = btn(f.sparring ? "Back to the gym" : f.challenge ? "Back to the challenges" : "Home", f.sparring ? gymPage : f.challenge ? () => challengesPage() : homePage, "main");
   page("after", title, [para(f.summary), para("Money: $" + career.money + ". " + KO.record(career) + "."), next], next, homePage);
   fight = null;
 }
@@ -364,7 +374,7 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { ev.preventDefault(); if (backFn) backFn(); return; }
   if (/^(SELECT|INPUT)$/.test(document.activeElement && document.activeElement.tagName) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
   const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-  if (pageId === "home") { const map = { "1": () => career && !KO.careerOver(career) && beforeFight(() => startFight(KO.nextOpponent(career), false)), "2": gymPage, "4": shopPage, "6": () => beforeFight(quickPage), "7": settingsPage, "8": () => startTutorial(homePage) }; if (map[k]) { ev.preventDefault(); map[k](); } return; }
+  if (pageId === "home") { const map = { "1": () => career && !KO.careerOver(career) && beforeFight(() => startFight(KO.nextOpponent(career), false)), "2": gymPage, "4": shopPage, "6": () => beforeFight(quickPage), "7": settingsPage, "8": () => startTutorial(homePage), "9": () => beforeFight(challengesPage) }; if (map[k]) { ev.preventDefault(); map[k](); } return; }
   if (pageId !== "fight" && pageId !== "drill" && pageId !== "tutorial") return;
   if (ev.repeat) { ev.preventDefault(); return; }
   if (tut && k === "r") { ev.preventDefault(); key("repeat"); return; }
@@ -392,7 +402,7 @@ window.appSelfTest = async () => {
     run(KO.tutorialTick(x, 0.3, false)); await wait(5);
   }
   must(career.tutorial === true, "tutorial finished"); await wait(1500); must(pageId === "home", "home after the tutorial " + pageId);
-  startFight(KO.nextOpponent(career), false); fight.roundLen = 20;
+  startFight(KO.nextOpponent(career), false); fight.roundLen = 20; fight.rounds = 2;
   for (let i = 0; i < 6000 && fight && !fight.over; i++) {
     const f = fight;
     if (f.phase !== "round" && f.phase !== "down") run(KO.fightTick(f, 0.5, false));
@@ -423,6 +433,11 @@ window.appSelfTest = async () => {
   }
   must(fight && fight.over && fight.you.thrown > thrown0 + 5, "a whole fight with just the arrows"); await wait(2700); S.arrows = false;
   S.voiceKind = "reader"; booth.stop(); await wait(50); booth.add("He's down!", "pbp"); await wait(300); must($("announce").textContent.trim() === "He's down!", "the screen reader's voice gets the call");
+  // A challenge: from its page, one short fight, then its result.
+  challengesPage(); must(pageId === "challenges", "the challenges page"); await shot("k5-challenges");
+  [...document.querySelectorAll("main button")].find(b => /^1\. First knockout/.test(b.textContent)).click(); const g = fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
+  for (let i = 0; i < 6000 && fight === g && !g.over; i++) { if (g.phase !== "round" && g.phase !== "down") run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) key("space"); if (i % 5 === 0) key(["jab", "cross", "hook", "body"][i % 4]); await wait(10); }
+  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await wait(2700); must(pageId === "after", "after the challenge " + pageId);
   quickPage(); await settingsPage(); helpPage(); homePage();
   must(localStorage.getItem(KEY), "saved");
   return "OK " + KO.record(career);

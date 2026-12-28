@@ -175,4 +175,33 @@ test("arrows only: the gym drills and the tutorial", () => {
   }
   assert(x.over && x.good === 6, "the tutorial with arrows: made him miss " + x.good);
 });
+test("challenges: a goal met pays once, a goal missed pays nothing, and the record stays the same", () => {
+  const c = KO.newCareer("Kid", "orthodox", 31), rec = KO.record(c);
+  assert.strictEqual(KO.CHALLENGES.length, 12); assert.strictEqual(KO.challengeLines(c).length, 12);
+  assert.strictEqual(KO.challengeOpponent("legend").name, KO.challengeOpponent("legend").name, "the same opponent each time");
+  const win = id => { const f = KO.newFight(c, KO.challengeOpponent(id), { level: "Rookie", seed: 8, challenge: id }); KO.fightStart(f); f.phase = "down"; f.down = f.them; f.count = 9; f.countNext = 0; f.them.kdTotal = 9; f.them.s.chin = 0; KO.fightTick(f, 0.01, false); return f; };
+  const money = c.money, power = c.power;
+  let f = win("firstko"); assert(f.over && f.challengeMet, "knocked out: challenge met"); assert.strictEqual(c.money, money + 200); assert.strictEqual(c.power, power + 2);
+  f = win("firstko"); assert(f.challengeMet && c.money === money + 200, "no second reward");
+  f = win("jabmaster"); assert(!f.challengeMet && /Jabs landed: 0 of 25/.test(f.summary), "goal not met: " + f.summary);
+  assert.strictEqual(KO.record(c), rec, "challenges do not count on the record");
+  assert.strictEqual(KO.challengesDone(c), 1); assert(/done/.test(KO.challengeLines(c)[0].label));
+  const g = KO.newFight(c, KO.challengeOpponent("comeback"), { challenge: "comeback" }); assert.strictEqual(g.you.hp, 45, "Comeback starts hurt"); assert.strictEqual(g.rounds, 3);
+  assert.strictEqual(KO.newFight(c, KO.challengeOpponent("speed"), { challenge: "speed", roundLen: 60 }).roundLen, 180);
+  g.phase = "round"; assert(/Challenge: Win/.test(KO.fightStatus(g)), "S tells the goal");
+  assert(KO.fixCareer({ opponents: [], power: 40 }).challenges, "old saves get a challenge list");
+});
+test("punches: every landing, block and miss sound exists, in three versions, and they vary", () => {
+  const SK = require("../www/sounds.js");
+  for (const n of ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"]) for (const v of ["", "_2", "_3"]) assert(SK.SOUND_NAMES.includes(n + v), n + v);
+  const c = KO.newCareer("Kid", "orthodox", 2), f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 12 }); KO.fightStart(f); f.phase = "round"; f.t = 1; f.nextAttack = 999;
+  const heard = new Set();
+  for (let i = 0; i < 300; i++) { f.t += 1; f.you.busyUntil = 0; f.you.stam = 100; f.them.hp = 100; for (const e of KO.fightKey(f, i % 2 ? "jab" : "body")) if (e.sound) heard.add(e.sound); }
+  for (const s of heard) assert(SK.SOUND_NAMES.includes(s), "a sound the game knows: " + s);
+  assert(heard.has("hit_jab") && heard.has("hit_body"), "jabs and body shots have their own sounds");
+  assert([...heard].some(s => /_[23]$/.test(s)), "the versions are used");
+});
+test("fights last longer: the amateur circuit has four rounds", () => {
+  assert.strictEqual(KO.CIRCUITS[0].rounds, 4);
+});
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));
