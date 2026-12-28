@@ -40,7 +40,7 @@ if (firstRun) S.speech = !host.screenReader();
 if (TEST) { S.sounds = false; S.crowd = false; S.speech = false; S.music = false; }
 function persist() { try { localStorage.setItem(KEY, JSON.stringify({ settings: S, career })); } catch (e) { /* full */ } }
 
-// ---- Sound: every effect is made by sounds.js, uncompressed --------------------------------------------------------
+// ---- Sound: real recordings from www/sounds (uncompressed WAV), and the rest made by sounds.js --------------------
 let ac = null; const sbuf = {}; let crowdSrc = null, crowdGain = null;
 function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SK.RATE }); } catch (e) { try { ac = new AudioContext(); } catch (e2) { ac = null; } } } if (ac && ac.state === "suspended") ac.resume(); return ac; }
 function toBuffer(b) { const a = audio(); if (!a) return null; const x = a.createBuffer(2, b.l.length, SK.RATE); x.copyToChannel(b.l, 0); x.copyToChannel(b.r, 1); return x; }
@@ -51,18 +51,41 @@ function playBuf(buffer, vol, pan) {
   if (pan && a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); node = node.connect(p); }
   node.connect(a.destination); src.start(); return src;
 }
+// The recordings are read once, ahead of time. Until one is ready, or if it cannot be read, the sound made by
+// sounds.js plays instead, so a sound is never missing.
+const rec = {};
+function loadRecorded(name, done) {
+  if (rec[name]) { if (done) done(rec[name]); return; }
+  const a = audio(); if (!a) { rec[name] = "failed"; if (done) done(rec[name]); return; }
+  rec[name] = "loading";
+  const fail = () => { rec[name] = "failed"; if (done) done(rec[name]); };
+  try {
+    const x = new XMLHttpRequest(); x.open("GET", "sounds/" + name + ".wav"); x.responseType = "arraybuffer";
+    x.onload = () => { if (!x.response || x.response.byteLength < 44 || (x.status && x.status !== 200)) { fail(); return; } a.decodeAudioData(x.response, b => { rec[name] = b; if (done) done(b); }, fail); };
+    x.onerror = fail; x.send();
+  } catch (e) { fail(); }
+}
+function loadAllRecorded() { if (TEST) return; let i = 0; const next = () => { if (i < SK.RECORDED.length) loadRecorded(SK.RECORDED[i++], () => setTimeout(next, 5)); }; next(); }
+function bufferFor(name) {
+  const r = rec[name]; if (r && r !== "loading" && r !== "failed") return r;
+  if (SK.RECORDED.indexOf(name) >= 0 && !r) loadRecorded(name);
+  if (!sbuf[name]) sbuf[name] = toBuffer(SK.make(name));
+  return sbuf[name];
+}
 function play(name, pan, vol) {
   if (!S.sounds || TEST) return;
-  if (!sbuf[name]) sbuf[name] = toBuffer(SK.make(name));
-  playBuf(sbuf[name], (vol === undefined ? 1 : vol) * S.volume / 100, pan);
+  playBuf(bufferFor(name), (vol === undefined ? 1 : vol) * S.volume / 100, pan);
 }
-// Make the punch sounds ahead, one every 30 milliseconds, so the first hit of each kind has no delay.
-function warm(names) { if (TEST || !S.sounds) return; const n = names.find(x => !sbuf[x]); if (!n) return; sbuf[n] = toBuffer(SK.make(n)); setTimeout(() => warm(names), 30); }
+// Make the misses ahead, one every 30 milliseconds, and read the recordings, so the first of each has no delay.
+function warm(names) { if (TEST || !S.sounds) return; loadAllRecorded(); const n = names.find(x => !sbuf[x] && SK.RECORDED.indexOf(x) < 0); if (!n) return; sbuf[n] = toBuffer(SK.make(n)); setTimeout(() => warm(names), 30); }
 function music(name) { if (!S.music || TEST) return; play(name, 0, 0.9); }
 function crowd(level) {
   if (TEST) return;
   const a = audio(); if (!a) return;
-  if (!crowdSrc) { if (!sbuf.crowd) sbuf.crowd = toBuffer(SK.make("crowd")); crowdSrc = a.createBufferSource(); crowdSrc.buffer = sbuf.crowd; crowdSrc.loop = true; crowdGain = a.createGain(); crowdGain.gain.value = 0; crowdSrc.connect(crowdGain).connect(a.destination); crowdSrc.start(); }
+  // The real crowd takes over from the made-up one as soon as it has been read.
+  const want = bufferFor("crowd");
+  if (crowdSrc && crowdSrc.buffer !== want) { try { crowdSrc.stop(); } catch (e) { /* stopped */ } crowdSrc.disconnect(); crowdSrc = null; }
+  if (!crowdSrc) { crowdSrc = a.createBufferSource(); crowdSrc.buffer = want; crowdSrc.loop = true; if (!crowdGain) { crowdGain = a.createGain(); crowdGain.gain.value = 0; crowdGain.connect(a.destination); } crowdSrc.connect(crowdGain); crowdSrc.start(); }
   const target = S.crowd && level > 0 ? level * S.crowdVolume / 40 : 0;
   crowdGain.gain.setTargetAtTime(target, a.currentTime, 0.4);
 }
@@ -226,7 +249,7 @@ function startFight(opp, sparring, quick, challenge) {
   hush(); booth.stop();
   fight = KO.newFight(career, opp, { level: S.level, roundLen: S.roundLen, sparring: !!sparring, rounds: quick ? 4 : undefined, challenge, seed: (Date.now() & 0x7fffffff) || 1 });
   fight.quick = !!quick;
-  warm(SK.SOUND_NAMES.filter(n => /^(hit_|block|whiff|thud)/.test(n)));
+  warm(SK.SOUND_NAMES.filter(n => /^whiff/.test(n)));
   fightPage();
   run(KO.fightStart(fight));
   lastT = performance.now(); timer = setInterval(tick, 20);
@@ -256,7 +279,7 @@ function beforeFight(go) {
 }
 function startTutorial(after) {
   hush(); booth.stop(); fight = null; drill = null;
-  tut = KO.newTutorial(career); tut.after = after || homePage;
+  tut = KO.newTutorial(career); tut.after = after || homePage; loadAllRecorded();
   const row = el("div", { cls: "row" });
   buttons = KO.tutorialButtons(tut).map((def, i) => { const b = el("button", { type: "button", on: () => act(i) }); b.appendChild(el("span", { text: def.label })); row.appendChild(b); return b; });
   canvas = null;
@@ -315,6 +338,7 @@ function gymPage(note) {
 function startDrill(id) {
   hush(); booth.stop();
   drill = KO.newDrill(career, id, (Date.now() & 0x7fffffff) || 1);
+  loadAllRecorded();
   canvas = el("canvas", { width: "900", height: "420", role: "img", "aria-label": "The gym drill. Everything on it is also spoken.", hidden: S.pictures ? null : "hidden" });
   const row = el("div", { cls: "row" });
   buttons = KO.drillButtons(drill).map((def, i) => { const b = el("button", { type: "button", on: () => act(i) }); b.appendChild(el("span", { text: def.label })); row.appendChild(b); return b; });
@@ -433,6 +457,13 @@ window.appSelfTest = async () => {
   }
   must(fight && fight.over && fight.you.thrown > thrown0 + 5, "a whole fight with just the arrows"); await wait(2700); S.arrows = false;
   S.voiceKind = "reader"; booth.stop(); await wait(50); booth.add("He's down!", "pbp"); await wait(300); must($("announce").textContent.trim() === "He's down!", "the screen reader's voice gets the call");
+  // The recorded sounds: every file can be read and decoded as uncompressed 24-bit, 48,000 Hz stereo.
+  for (const n of SK.RECORDED) {
+    const bytes = await new Promise(r => { const x = new XMLHttpRequest(); x.open("GET", "sounds/" + n + ".wav"); x.responseType = "arraybuffer"; x.onload = () => r(x.response); x.onerror = () => r(null); x.send(); });
+    must(bytes && bytes.byteLength > 10000, "the recording " + n + " can be read");
+    const h = new DataView(bytes); must(h.getUint16(22, true) === 2 && h.getUint32(24, true) === 48000 && h.getUint16(34, true) === 24, n + " is 24-bit, 48,000 Hz stereo");
+    const dec = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes.slice(0)); must(dec.length > 10000, n + " decodes");
+  }
   // A challenge: from its page, one short fight, then its result.
   challengesPage(); must(pageId === "challenges", "the challenges page"); await shot("k5-challenges");
   [...document.querySelectorAll("main button")].find(b => /^1\. First knockout/.test(b.textContent)).click(); const g = fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;

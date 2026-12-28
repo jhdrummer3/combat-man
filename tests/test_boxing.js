@@ -201,6 +201,21 @@ test("punches: every landing, block and miss sound exists, in three versions, an
   assert(heard.has("hit_jab") && heard.has("hit_body"), "jabs and body shots have their own sounds");
   assert([...heard].some(s => /_[23]$/.test(s)), "the versions are used");
 });
+test("real recordings: every one is in www/sounds as uncompressed 24-bit, 48,000 Hz stereo WAV, with a backup", () => {
+  const SK = require("../www/sounds.js"), fs = require("fs"), path = require("path");
+  assert(SK.RECORDED.length >= 19);
+  for (const n of SK.RECORDED) {
+    const b = fs.readFileSync(path.join(__dirname, "..", "www", "sounds", n + ".wav"));
+    assert.strictEqual(b.toString("ascii", 0, 4) + b.toString("ascii", 8, 12), "RIFFWAVE", n);
+    assert.deepStrictEqual([b.readUInt16LE(20), b.readUInt16LE(22), b.readUInt32LE(24), b.readUInt16LE(34)], [1, 2, 48000, 24], n + ": PCM, stereo, 48,000 Hz, 24-bit");
+    assert(SK.SOUND_NAMES.includes(n), n + " has a backup made by the game");
+  }
+  assert(/CC0/.test(fs.readFileSync(path.join(__dirname, "..", "www", "sounds", "SOURCES.md"), "utf8")), "the sources are written down");
+  // The end of a fight rings the three-strike bell, once.
+  const c = KO.newCareer("Kid", "orthodox", 3), f = KO.newFight(c, c.opponents[0], { level: "Rookie", seed: 2 }); KO.fightStart(f);
+  f.phase = "down"; f.down = f.them; f.count = 9; f.countNext = 0; f.them.kdTotal = 9; f.them.s.chin = 0;
+  const ev = KO.fightTick(f, 0.01, false); assert.strictEqual(ev.filter(e => /^bell/.test(e.sound || "")).map(e => e.sound).join(), "bell_end");
+});
 test("fights last longer: the amateur circuit has four rounds", () => {
   assert.strictEqual(KO.CIRCUITS[0].rounds, 4);
 });

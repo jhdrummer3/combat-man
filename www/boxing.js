@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.3.0";
+var VERSION = "1.3.1";
 var NAME = "Sona Knockout";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -359,7 +359,7 @@ function standUp(f, who) {
   return [sayEv((who.mine ? "You beat the count!" : who.s.name.split(" ")[0] + " beats the count!") + " He's up at " + f.count + "!", "pbp", true), sayEv("Box!", "ref", true), { crowd: 0.9 }];
 }
 function stopFight(f, winner, how, why) {
-  var ev = [sndEv("bell", 0, 1), sndEv("bell", 0, 1), { crowd: 1 }];
+  var ev = [sndEv("bell_end", 0, 1), { crowd: 1 }];
   f.over = false; f.phase = "over"; f.result = winner; f.how = how;
   var w = winner === "you" ? f.you : f.them;
   ev.push(sayEv("It's all over! " + w.s.name + " wins by " + (how === "KO" ? "knockout" : "technical knockout") + " in round " + f.round + "!", "pbp", true));

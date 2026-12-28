@@ -101,7 +101,8 @@ class Sounds {
     this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null && !SILENT;
     if (this.ok) { try { this.maker = Gio.Subprocess.new(["gjs", GLib.build_filenamev([HERE, "makesounds.js"]), SOUND_DIR, WWW], Gio.SubprocessFlags.NONE); } catch (e) { this.maker = null; } }
   }
-  path(name) { return GLib.build_filenamev([SOUND_DIR, name + ".wav"]); }
+  // The real recordings ship with the app in www/sounds; the rest are made by makesounds.js.
+  path(name) { const rec = GLib.build_filenamev([WWW, "sounds", name + ".wav"]); return SK.RECORDED.indexOf(name) >= 0 && GLib.file_test(rec, GLib.FileTest.EXISTS) ? rec : GLib.build_filenamev([SOUND_DIR, name + ".wav"]); }
   has(name) { return GLib.file_test(this.path(name), GLib.FileTest.EXISTS); }
   bin(path, vol) {
     const pb = Gst.ElementFactory.make("playbin", null); if (!pb) return null;
@@ -619,6 +620,8 @@ async function selfTest(w) {
   w.challengeButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
   for (let i = 0; i < 6000 && !g.over; i++) { w.booth.stop(); if (g.phase !== "round" && g.phase !== "down") w.run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) w.key("space"); if (i % 5 === 0) w.key(["jab", "cross", "hook", "body"][i % 4]); await pause(10); }
   must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId);
+  // The real recordings are found in www/sounds, for every recorded sound.
+  for (const n of SK.RECORDED) must(w.sounds.path(n).indexOf("/www/sounds/") >= 0 && w.sounds.has(n), "the recording " + n);
   w.quickPage(); w.settingsPage(); w.helpPage(); w.homePage();
   must(GLib.file_test(SAVE, GLib.FileTest.EXISTS), "saved");
   print("SELFTEST OK " + KO.record(w.career));

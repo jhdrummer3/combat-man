@@ -91,11 +91,13 @@ gym drills and the tutorial too.
   choose each voice in Settings. On Android they are your phone's voices. Or choose, in
   Settings, to have your screen reader's voice call the fight (Linda, Orca on Sona, NVDA,
   JAWS, Narrator, TalkBack), or the computer's own voice.
-- Punches are built like real ones, in layers: the swish of the arm, the puncher's breath
-  out, the crack of leather on skin, the meaty smack, the deep thump, a grunt from the one
-  who is hit, and the echo of the arena. Jabs, head shots, big shots, body shots, blocks and
-  misses each sound different, and each comes in three versions, so no two hits sound alike.
-- Every sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
+- Jabs, head shots, big shots, body shots, blocks and misses each sound different, and each
+  comes in three versions, so no two hits sound alike.
+- The punches, blocks, the knockdown thud, the bell and the crowd are real recordings by
+  Joseph Sardin from BigSoundBank.com, shared as CC0 (public domain), cut and saved as
+  uncompressed 24-bit, 48,000 Hz stereo WAV in www/sounds. www/sounds/SOURCES.md lists each
+  one, and scripts/make-recordings.py makes them again from the originals.
+- Every other sound is made by the game and kept uncompressed, as 24-bit, 48,000 Hz stereo WAV:
   the bell, the warnings, punches to the head and body, blocks and misses, footsteps on the
   canvas, the crowd, the speed bag, the jump rope, and the music.
 
