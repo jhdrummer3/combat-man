@@ -32,6 +32,10 @@ ORIGINALS = {
     "1926": ("Boxing bell #1", "8ccfe01d54ffd928dd1bbe5816302f26a73b81fbe02d22282e405282758d33b6"),
     "1927": ("Boxing bell #2", "08e57ae97883ae7f859d5a70c8fbc36ef05acf7772760455e5a7f00d4cf8fc5e"),
     "3515": ("Crowd of 50-60 people #1", "7aeb8f470e13cecb66f377fcc1df61c88d140e8a10ab62c702eae20d49d2e320"),
+    "2032": ("Boomerang or stick passage", "1047894eaa180786c634ded0c0560955a554479f5b1ffba26646de6dff5e5817"),
+    "0013": ("Cloth", "7427de6e911d52a966c8a1106c160358f8703e71689637b7e86add909a8ff91e"),
+    "0165": ("Man footsteps on the wooden floor", "ed4009d9d94b0aa8d87b2ec6209c72edbe8d1ae45b667f2e9a723d3096addad8"),
+    "3447": ("Shoe squeak #1", "cb404ed76d3ce76a25bbb1d665fb23ccf4c5a589d61dd3508ec937545bcf3d23"),
 }
 
 def original(num):
@@ -90,6 +94,10 @@ def loop(y, fade):
     head = y[:f] * k + y[-f:] * (1 - k)
     return np.concatenate([head, y[f:-f]])
 
+def faster(y, speed):
+    """Played faster, like a quicker swing: shorter and a little higher, as a real faster movement sounds."""
+    return resample_poly(y, 100, int(round(100 * speed)), axis=0)
+
 def write(name, y):
     os.makedirs(OUT, exist_ok=True)
     sf.write(os.path.join(OUT, name + ".wav"), np.clip(y, -1, 1), RATE, subtype="PCM_24")
@@ -123,6 +131,16 @@ write("thud", level(room(cut("2454", 0.085, 1.0, 0.25), 0.3), 0.22))
 # The bell: two strikes for a round; three strikes when the fight is over.
 write("bell", level(cut("1927", 0.0, 4.4, 0.8), 0.18))
 write("bell_end", level(cut("1926", 0.0, 4.65, 0.8), 0.18))
+# Misses: a real stick whooshing past, played a little faster for each version (a quicker swing),
+# with the rustle of a sleeve under it.
+whoosh = cut("2032", 1.75, 0.6, 0.12)
+three("whiff", [level(room(mix((faster(whoosh, sp), 0, 0), (cut("0013", t, 0.15, 0.05), -12, 0.0)), 0.08), 0.11)
+                for sp, t in ((1.2, 0.1), (1.4, 0.47), (1.65, 1.835))])
+# Footsteps on the ring: three quick steps on a wooden floor, left and right, with a short shoe squeak.
+def step(t, pan):
+    y = cut("0165", t - 0.01, 0.28, 0.08); return y * np.array([min(1, 1 - pan), min(1, 1 + pan)])
+write("steps", level(room(mix((step(2.945, -0.3), 0, 0.0), (step(3.515, 0.3), -1, 0.2), (step(4.14, -0.3), -2, 0.42),
+                              (cut("3447", 0.25, 0.3, 0.1), -10, 0.12)), 0.12), 0.04))
 # The crowd: about 20 seconds of real people, made into a seamless loop, as loud as the old one.
 write("crowd", level(loop(cut("3515", 20.0, 22.0, 0), 2.0), 0.063, whole=True))
 
@@ -133,5 +151,5 @@ with open(os.path.join(OUT, "SOURCES.md"), "w") as f:
             "cuts out the hits, adds a short made-up arena echo to some, and saves uncompressed 24-bit, 48,000 Hz stereo WAV.\n\n")
     for num, (title, _) in ORIGINALS.items(): f.write("- #%s %s: https://bigsoundbank.com/UPLOAD/bwf-en/%s.wav\n" % (num, title, num))
     f.write("\nWhich sound comes from which recording is written in scripts/make-recordings.py.\n"
-            "The warning sounds, misses, footsteps, gym sounds and music are still made by the game (www/sounds.js).\n")
+            "The warning sounds, gym sounds and music are still made by the game (www/sounds.js).\n")
 print("Wrote", OUT)

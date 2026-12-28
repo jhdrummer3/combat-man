@@ -20,6 +20,10 @@ cuts out the hits, adds a short made-up arena echo to some, and saves uncompress
 - #1926 Boxing bell #1: https://bigsoundbank.com/UPLOAD/bwf-en/1926.wav
 - #1927 Boxing bell #2: https://bigsoundbank.com/UPLOAD/bwf-en/1927.wav
 - #3515 Crowd of 50-60 people #1: https://bigsoundbank.com/UPLOAD/bwf-en/3515.wav
+- #2032 Boomerang or stick passage: https://bigsoundbank.com/UPLOAD/bwf-en/2032.wav
+- #0013 Cloth: https://bigsoundbank.com/UPLOAD/bwf-en/0013.wav
+- #0165 Man footsteps on the wooden floor: https://bigsoundbank.com/UPLOAD/bwf-en/0165.wav
+- #3447 Shoe squeak #1: https://bigsoundbank.com/UPLOAD/bwf-en/3447.wav
 
 Which sound comes from which recording is written in scripts/make-recordings.py.
-The warning sounds, misses, footsteps, gym sounds and music are still made by the game (www/sounds.js).
+The warning sounds, gym sounds and music are still made by the game (www/sounds.js).

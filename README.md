@@ -93,7 +93,7 @@ gym drills and the tutorial too.
   JAWS, Narrator, TalkBack), or the computer's own voice.
 - Jabs, head shots, big shots, body shots, blocks and misses each sound different, and each
   comes in three versions, so no two hits sound alike.
-- The punches, blocks, the knockdown thud, the bell and the crowd are real recordings by
+- The punches, blocks, misses, footsteps, the knockdown thud, the bell and the crowd are real recordings by
   Joseph Sardin from BigSoundBank.com, shared as CC0 (public domain), cut and saved as
   uncompressed 24-bit, 48,000 Hz stereo WAV in www/sounds. www/sounds/SOURCES.md lists each
   one, and scripts/make-recordings.py makes them again from the originals.

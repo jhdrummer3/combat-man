@@ -251,10 +251,10 @@ Object.keys(PUNCH).forEach(function (name, i) {
 [0, 1, 2].forEach(function (k) { MAKERS["whiff" + (k ? "_" + (k + 1) : "")] = function () { seed = 37 + k * 5; return miss(k); }; });
 MAKERS.bell_end = function () { return MAKERS.bell(); };
 var SOUND_NAMES = Object.keys(MAKERS);
-// Real recordings (1.3.1): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
+// Real recordings (1.3.1; misses and footsteps 1.3.2): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
 // (BigSoundBank.com) by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
 // here is only a backup, for when a file cannot be read.
-var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd"]);
+var RECORDED = ["hit_jab", "hit_head", "hit_heavy", "hit_body", "block", "whiff"].reduce(function (l, n) { return l.concat([n, n + "_2", n + "_3"]); }, []).concat(["thud", "bell", "bell_end", "crowd", "steps"]);
 var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a sharp snap from straight ahead: a jab or right hand is coming, slip or block", cue_hook: "a swoosh from one side: a hook is coming from that side, duck",
   cue_upper: "a rising whoop: an uppercut is coming, lean back", cue_body: "a low thump: a body shot is coming, block", whiff: "a punch misses", block: "a punch hits the gloves",
   hit_jab: "a jab lands", hit_head: "a punch lands", hit_heavy: "a big punch lands", hit_body: "a punch to the body", thud: "a boxer hits the canvas", steps: "footsteps: someone moves in or out",
