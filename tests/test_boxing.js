@@ -321,6 +321,11 @@ test("prizes: one for every win, none for a loss, no doubles, and robes to wear"
   d.prizes.goldrobe = 1; assert(/golden robe/.test(KO.wear(d, "goldrobe"))); const f = KO.newFight(d, KO.nextOpponent(d), { seed: 2 }); assert(KO.fightStart(f).some(e => /red corner, wearing a golden robe/.test(e.say || "")));
   let legends = 0; for (let i = 0; i < 40; i++) { const e = KO.newCareer("Kid", "orthodox", 8); KO.rewards(e, KO.makeRng(i + 1), true, { career: true, title: true }); const p = KO.PRIZES.find(x => e.prizes[x.id]); assert(p && p.rank !== "common", "a title brings a rare or legendary prize"); if (p.rank === "legendary") legends++; } assert(legends > 8);
 });
+test("every win pays money: the purse in the career, prize money everywhere else, and nothing for a loss", () => {
+  for (let i = 0; i < 60; i++) for (const o of [{ quick: true }, {}, { stopped: true }]) { const c = KO.newCareer("Kid", "orthodox", 6), m = c.money, w = KO.rewards(c, KO.makeRng(i + 1), true, o), got = +(/You win \$(\d+) in prize money/.exec(w.text) || [])[1]; assert(got >= (o.stopped ? 150 : 100) && got <= (o.stopped ? 300 : 200), w.text); assert(c.money >= m + got); assert(new RegExp("have \\$" + (m + got) + " now").test(w.text), w.text); }
+  const c = KO.newCareer("Kid", "orthodox", 6), m = c.money; KO.rewards(c, KO.makeRng(2), false, { quick: true }); assert.strictEqual(c.money, m);
+  const f = knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 5 })); assert(/Your purse: \$/.test(f.summary) && !/in prize money/.test(f.summary) && c.money > m);
+});
 test("prizes come at the end of real fights: career, quick and special", () => {
   const c = KO.newCareer("Kid", "orthodox", 9), end = f => { const ev = KO.fightTick(f, 0, false); return ev; }; void end;
   const f = knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 5 })); assert(/You win a prize/.test(f.summary) && /Achievement|achievements/.test(f.rewards)); assert.strictEqual(c.allWins, 1);

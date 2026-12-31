@@ -827,10 +827,16 @@ function winPrize(c, rng, o) {
   var m = Math.round((o.career ? rng.range(100, 400) * (1 + c.circuit) : rng.range(40, 150)) / 10) * 10; c.money += m;
   return "You win a prize: $" + m + " from " + rng.pick(["a happy sponsor", "the crowd's raffle", "a glove company", "the promoter"]) + ".";
 }
-// What every fight ends with: the prize when you won, and the achievements you reached. The text, and the sound that goes with it.
+// Every win pays money, too. A career win has its purse already; the others pay prize money, half as much again for a knockout or a tap.
+function winMoney(c, rng, o) {
+  if (o.career) return "";
+  var m = Math.round(rng.range(100, 200) * (o.stopped ? 1.5 : 1) / 10) * 10; c.money += m;
+  return "You win $" + m + " in prize money, and have $" + c.money + " now. ";
+}
+// What every fight ends with: the money and the prize when you won, and the achievements you reached. The text, and the sound that goes with it.
 function rewards(c, rng, won, o) {
   if (!PRIZES_ON) return { text: "", ev: [] };
-  var prize = won ? winPrize(c, rng, o || {}) : "", news = goalNews(c), text = [prize, news].filter(Boolean).join(" ");
+  var prize = won ? winMoney(c, rng, o || {}) + winPrize(c, rng, o || {}) : "", news = goalNews(c), text = [prize, news].filter(Boolean).join(" ");
   return { text: text, ev: text ? [sndEv(news ? "achievement" : "prize", 0, 0.9)] : [] };
 }
 // The prize case: what you have, what is still out there, and the robes you can wear.
@@ -1122,7 +1128,7 @@ var HELP_TEXT = [
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen. There are " + CHALLENGES.length + " special fights in " + GROUPS.length + " groups, from first steps to world class, each with a goal, like a first-round knockout, 12 misses, 20 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
   "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, the Dojo, training, and prizes, like 10 wins, 500 punches landed, or a black belt. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells you which three you are closest to.",
-  "Prizes: every fight you win brings a prize, in boxing, in the cage and in the Dojo, and in quick fights and challenges too. It can be money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
+  "Prizes: every fight you win brings money and a prize, in boxing, in the cage and in the Dojo, and in quick fights and challenges too. A career win pays its purse; every other win pays 100 to 300 dollars. The prize can be more money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
   "Your trainer's challenge: every career fight has one, like landing 10 jabs or not going down. The home screen tells you which. Meet it and you earn a quarter of the purse extra, win or lose. S in the fight tells how far you are.",
   "After the world title, the career goes on: defend your belt against new challengers, each a little stronger, as many times as you like.",
   "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, achievements and prizes, and Dojo and cage progress. It asks first. Your settings stay. Then you can make a new boxer.",

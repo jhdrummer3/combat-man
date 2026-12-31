@@ -138,8 +138,9 @@ Key A on the home screen.
   by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells
   you which three you are closest to. Punches and wins of every kind are counted from version
   1.7.0 on; career wins, knockouts and belts from before count too.
-- **Prizes:** every fight you win brings one, in the ring, in the cage and in the Dojo, and in
-  quick fights and challenges too: money, a training session, a better stat, or one of 34 things
+- **Money and prizes:** every fight you win brings both, in the ring, in the cage and in the Dojo,
+  and in quick fights and challenges too. A career win pays its purse, and every other win pays
+  100 to 300 dollars. The prize is more money, a training session, a better stat, or one of 34 things
   for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best
   ones. Robes can be worn into the ring, and the announcer tells everyone.
 

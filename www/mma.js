@@ -79,7 +79,7 @@ function tabText(c) {
 // What you can do in Mixed Martial Arts. Both front ends show the same pages, in this order.
 var SECTIONS = [
   { id: "train", name: "Train", about: "Lessons with your coach, drills, and sparring. Drills and sparring use a training session." },
-  { id: "quick", name: "Quick cage fight", about: "A minigame: three rounds of two minutes, nothing at stake. It does not count on your record, but a win still brings a prize." },
+  { id: "quick", name: "Quick cage fight", about: "A minigame: three rounds of two minutes, nothing at stake. It does not count on your record, but a win still brings money and a prize." },
   { id: "challenges", name: "Cage challenges", about: "Cage fights with a goal. The first time you meet it, you earn money and a stat goes up by 2. They do not count on your record." }
 ];
 function sectionOf(kind) { return kind === "fight" ? "" : kind === "quick" ? "quick" : kind === "challenge" ? "challenges" : "train"; }
