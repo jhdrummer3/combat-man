@@ -561,7 +561,7 @@ class Win {
   startCage(kind, id) {
     const c = this.career;
     const opts = { arrows: !!this.S.arrows, level: this.S.level, seed: (Date.now() & 0x7fffffff) || 1 };
-    if (MMA.costsSession(kind) && c.energy <= 0) { this.sounds.play("tired"); this.say("You're worn out. Rest a week, or go fight.", true); return; }
+    if (MMA.costsSession(kind) && c.energy <= 0) { this.sounds.play("tired"); this.say("You're worn out. Energy meter: 0 training sessions left. Rest a week, or go fight.", true); return; }
     this.speaker.stop(); this.booth.stop(); this.fight = null; this.drill = null; this.tut = null;
     const s = MMA.newSession(c, kind, id, opts); this.dj = s;
     const leave = () => { this.stopAll(); this.dj = null; this.afterCage(s, !s.over && (s.kind !== "lesson" || s.drill) ? "Stopped. Nothing counts." : null); };
@@ -633,7 +633,7 @@ class Win {
     this.stopAll(); this.fight = null; this.drill = null;
     const c = this.career, out = c.energy <= 0;
     const items = Object.keys(KO.DRILLS).map(id => { const D = KO.DRILLS[id]; return this.button(D.name + ": builds " + D.stat + (c.drills[id] ? ", best " + c.drills[id] + "%" : ""), () => {
-      if (out) { this.sounds.play("tired"); this.say("You're worn out. Rest a week, or go fight.", true); return; }
+      if (out) { this.sounds.play("tired"); this.say("You're worn out. Energy meter: 0 training sessions left. Rest a week, or go fight.", true); return; }
       if (id === "sparring") this.startFight(Object.assign(KO.newOpponent(KO.makeRng(Date.now() & 0x7fffffff), Math.max(25, c.defense), {}), { circuit: 0 }), true); else this.startDrill(id);
     }); });
     this.gymButtons = items;

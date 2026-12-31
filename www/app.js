@@ -298,7 +298,7 @@ function startFight(opp, sparring, quick, challenge) {
 }
 function fightPage() {
   const f = fight;
-  canvas = el("canvas", { width: "900", height: "480", role: "img", "aria-label": "The ring: both boxers, their health and stamina, and the round clock. Everything on it is also spoken.", hidden: S.pictures ? null : "hidden" });
+  canvas = el("canvas", { width: "900", height: "480", role: "img", "aria-label": "The ring: both boxers, their health and energy, and the round clock. Everything on it is also spoken.", hidden: S.pictures ? null : "hidden" });
   const row = el("div", { cls: "row" });
   buttons = KO.fightButtons(f).map((def, i) => { const b = el("button", { type: "button", on: () => act(i) }); b.appendChild(el("span", { text: def.label })); row.appendChild(b); return b; });
   page("fight", f.sparring ? "Sparring" : f.you.s.name + " against " + f.them.s.name, [canvas, row, el("div", { cls: "row" }, [btn("Leave the fight (Escape)", leaveFight)])], buttons[0], leaveFight);
@@ -389,7 +389,7 @@ function mmaPage(section, note, played) {
 // Where you go when a session is over: back to the page it was started from.
 function afterCage(s, note) { const kind = s.drill ? "drill" : s.kind; mmaPage(MMA.sectionOf(kind), note, kind + s.id); }
 function startCage(kind, id) {
-  if (MMA.costsSession(kind) && career.energy <= 0) { play("tired"); say("You're worn out. Rest a week, or go fight.", true); return; }
+  if (MMA.costsSession(kind) && career.energy <= 0) { play("tired"); say("You're worn out. Energy meter: 0 training sessions left. Rest a week, or go fight.", true); return; }
   hush(); booth.stop(); fight = null; drill = null; tut = null;
   const opts = { arrows: !!S.arrows, level: S.level, seed: (Date.now() & 0x7fffffff) || 1 };
   dj = MMA.newSession(career, kind, id, opts);
@@ -409,7 +409,7 @@ function startCage(kind, id) {
 function gymPage(note) {
   stopAll(); fight = null; drill = null;
   const c = career, out = c.energy <= 0;
-  const items = Object.keys(KO.DRILLS).map(id => { const D = KO.DRILLS[id]; return btn(D.name + ": builds " + D.stat + (c.drills[id] ? ", best " + c.drills[id] + "%" : ""), () => { if (out) { play("tired"); say("You're worn out. Rest a week, or go fight.", true); return; } id === "sparring" ? startFight(Object.assign(KO.newOpponent(KO.makeRng(Date.now() & 0x7fffffff), Math.max(25, c.defense), {}), { circuit: 0 }), true) : startDrill(id); }); });
+  const items = Object.keys(KO.DRILLS).map(id => { const D = KO.DRILLS[id]; return btn(D.name + ": builds " + D.stat + (c.drills[id] ? ", best " + c.drills[id] + "%" : ""), () => { if (out) { play("tired"); say("You're worn out. Energy meter: 0 training sessions left. Rest a week, or go fight.", true); return; } id === "sparring" ? startFight(Object.assign(KO.newOpponent(KO.makeRng(Date.now() & 0x7fffffff), Math.max(25, c.defense), {}), { circuit: 0 }), true) : startDrill(id); }); });
   page("gym", "The gym", [para(out ? "No sessions left. Rest a week, or go fight." : c.energy + " sessions left before your next fight.", "money"), ...items, btn("Rest a week", () => { KO.rest(c); persist(); gymPage("You rest. 3 sessions."); }), btn("Back", homePage)], items[0], homePage);
   say((note ? note + " " : "") + "The gym. " + (out ? "You have no sessions left. Rest a week, or go fight." : c.energy + " sessions left. Choose a drill."), true);
 }
