@@ -276,6 +276,10 @@ MAKERS.cage_2 = function () { return MAKERS.cage(); };
 // The MMA warnings: he shoots for your legs (a fast low rush of feet), and a punch coming down at you on the ground.
 MAKERS.cue_shoot = function () { seed = 227; var b = buf(0.4); [0, 0.09, 0.18].forEach(function (at, k) { var s0 = Math.floor(at * RATE), lp = lowpass(700); for (var i = 0; i < 3500; i++) put(b, s0 + i, lp(noise()) * Math.exp(-i / 700) * (0.8 + k * 0.3), 0); }); return mix(b, whoosh(0.4, 200, 700, 1.5), 0.6); };
 MAKERS.cue_gnp = function () { seed = 229; return mix(whoosh(0.22, 1600, 400, 2), thump(90, 25, 0.3, 0.15), 0.4); };
+// 1.7.0: a prize (a rising sparkle), and an achievement (a short fanfare with a sparkle).
+function sparkle(notes, step, sec) { var b = buf(sec); notes.forEach(function (f, k) { var s0 = Math.floor(k * step * RATE); for (var i = 0; i + s0 < b.l.length; i++) { var t = i / RATE; put(b, s0 + i, (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t * 9)) * Math.exp(-t * 5) * Math.min(1, t * 400) * 0.35, (k % 2 ? 0.4 : -0.4)); } }); return b; }
+MAKERS.prize = function () { return sparkle([1047, 1319, 1568, 2093], 0.08, 1.2); };
+MAKERS.achievement = function () { return sparkle([523, 523, 784, 1047, 1319, 1568, 2093], 0.13, 2.0); };
 var SOUND_NAMES = Object.keys(MAKERS);
 // Real recordings (1.3.1; misses and footsteps 1.3.2): these play from www/sounds/NAME.wav, cut from CC0 recordings by Joseph Sardin
 // (BigSoundBank.com) by scripts/make-recordings.py; www/sounds/SOURCES.md says which. The sound made
@@ -292,12 +296,13 @@ var GUIDE = { bell: "the bell starts and ends each round", cue_straight: "a shar
   cue_slide: "the gi sliding on one side: he is passing or moving around you, frame and shrimp toward it", cue_rumble: "a low rumble: he is loading a sweep or a bridge, keep your base",
   cue_squeeze: "a rising creak: a submission is coming, escape", kick: "a kick lands", mat: "bodies hit the mat", cloth: "grips and the gi", tap: "a tap out",
   kick_2: "a kick lands", kick_3: "a kick lands", takedown: "a takedown: bodies slam onto the mat", cage: "the cage rattles: someone is pressed against it",
+  prize: "you win a prize", achievement: "you reach an achievement",
   cue_shoot: "in the cage, a fast low rush of feet: he shoots for a takedown, sprawl with the Down arrow", cue_gnp: "on the ground, a punch coming down at you: cover up with the Up arrow" };
 var LEVEL = { crowd: 0.3, cheer: 0.7, cheer_big: 0.9, ooh: 0.45, click: 0.3, bell: 0.8, cue_straight: 0.75, cue_hook: 0.8, cue_upper: 0.75, cue_body: 0.85, whiff: 0.6, block: 0.8,
   hit_jab: 0.8, hit_head: 0.88, hit_heavy: 0.97, hit_body: 0.93, thud: 0.95, steps: 0.5, guard: 0.4, slip: 0.45, duck: 0.45, tired: 0.5, clinch: 0.5, heartbeat: 0.7, clap10: 0.6, ringcard: 0.35,
   getup: 0.3, bagtap: 0.7, rope: 0.65, hop: 0.5, trip: 0.7, mitt: 0.85, walkout: 0.6, victory: 0.65, defeat: 0.55,
   cue_high: 0.7, cue_front: 0.8, cue_round: 0.8, cue_low: 0.75, cue_slide: 0.7, cue_rumble: 0.85, cue_squeeze: 0.75, kick: 0.9, mat: 0.9, cloth: 0.45, tap: 0.85,
-  takedown: 0.95, cage: 0.7, cue_shoot: 0.85, cue_gnp: 0.8 };
+  prize: 0.55, achievement: 0.6, takedown: 0.95, cage: 0.7, cue_shoot: 0.85, cue_gnp: 0.8 };
 function normalize(b, peak) {
   var m = 0; for (var i = 0; i < b.l.length; i++) m = Math.max(m, Math.abs(b.l[i]), Math.abs(b.r[i]));
   if (m > 0) { var k = peak / m; for (var j = 0; j < b.l.length; j++) { b.l[j] *= k; b.r[j] *= k; } }

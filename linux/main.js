@@ -451,9 +451,9 @@ class Win {
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], hist)), "Key 5"),
       this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.beforeFight(() => this.quickPage()), "Key 6"),
       this.button("_0. Dojo: Karate and Jiu-Jitsu", () => this.dojoPage(), "Key 0"),
-      this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
+      this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
       this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
-      this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
+      this.button("_A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => this.achievementsPage(), "Key A"), this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
       this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Delete my profile", () => this.deletePage()), this.button("_Quit", () => this.quit())];
     this.page("home", c.name, items, cage ? cageB : fightB);
     this.say((note ? note + " " : "") + (goals ? goals + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym, M for Mixed Martial Arts.", true);
@@ -463,15 +463,14 @@ class Win {
     this.page("list", title, lines.map(l => this.label(l || " ", "", !!l)).concat([b]), b, back || (() => this.homePage()));
     this.say(title + ". " + lines.slice(0, 2).join(" ") + " Press Shift Tab to read on.", true);
   }
-  // The challenges: first the career goals and the groups, then the special fights of one group.
+  // The challenges: first the groups, then the special fights of one group.
   challengesPage(note) {
     this.stopAll(); this.fight = null;
-    const c = this.career, done = KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done, and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals.";
-    const goals = this.button("Career _goals: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights.", () => this.goalsPage());
-    const items = [goals].concat(KO.groupLines(c).map(g => this.button(g.label, () => this.groupPage(g.id))));
+    const c = this.career, done = KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done.";
+    const items = KO.groupLines(c).map(g => this.button(g.label, () => this.groupPage(g.id)));
     this.challengeButtons = items;
-    this.page("challenges", "Challenges", [this.label(done + " The first time you meet the goal of a special fight, you earn money and a stat goes up by 2. They do not count on your record.", "money", true)].concat(items, [this.button("_Back", () => this.homePage())]), goals, () => this.homePage());
-    this.say((note ? note + " " : "") + "Challenges. " + done + " Choose the career goals or a group of special fights.", true);
+    this.page("challenges", "Challenges", [this.label(done + " The first time you meet the goal of a special fight, you earn money and a stat goes up by 2. They do not count on your record.", "money", true)].concat(items, [this.button("_Back", () => this.homePage())]), items[0], () => this.homePage());
+    this.say((note ? note + " " : "") + "Challenges. " + done + " Choose a group.", true);
   }
   groupPage(id, played) {
     this.stopAll(); this.fight = null;
@@ -480,9 +479,22 @@ class Win {
     this.page("group", g.name, [this.label(g.about + " " + lines.length + " special fights.", "money", true)].concat(items, [this.button("_Back to the challenges", () => this.challengesPage())]), items[Math.max(0, lines.findIndex(l => l.id === played))], () => this.challengesPage());
     this.say(g.name + ". " + g.about + " Choose one of " + lines.length + ".", true);
   }
-  goalsPage() {
-    const g = KO.goalLines(this.career);
-    this.listPage("Career goals", [KO.goalsDone(this.career) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights, and pay as soon as you reach them.", "Still to do: " + g.open.length + "."].concat(g.open, ["", "Done: " + g.done.length + "."], g.done), () => this.challengesPage());
+  // Achievements and prizes.
+  achievementsPage(note) {
+    const c = this.career, text = KO.achievementText(c), prizes = this.button("_Prize case: " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => this.prizePage());
+    const cats = KO.categoryLines(c).map(k => this.button(k.label, () => { const g = KO.goalLines(c, k.id); this.listPage(k.name, ["Still to do: " + g.open.length + "."].concat(g.open, ["Done: " + g.done.length + "."], g.done), () => this.achievementsPage()); }));
+    this.achieveButtons = [prizes].concat(cats);
+    this.page("achievements", "Achievements and prizes", [this.label(text, "money", true), prizes, this.label("Closest to you", "title2"), ...KO.nearestGoals(c).map(t => this.label(t, "", true)), this.label("All achievements", "title2"), ...cats, this.button("_Back", () => this.homePage())], prizes, () => this.homePage());
+    this.say((note ? note + " " : "") + "Achievements and prizes. " + text, true);
+  }
+  prizePage(note, worn) {
+    const c = this.career, l = KO.prizeLines(c), back = this.button("_Back to the achievements", () => this.achievementsPage());
+    const robes = l.robes.map(p => this.button((c.robe === p.id ? "Wearing now: " : "Wear ") + p.name, () => { const t = KO.wear(c, p.id); this.persist(); this.prizePage(t, p.id); }));
+    if (l.robes.length) robes.push(this.button(c.robe ? "Wear no robe" : "Wearing no robe now", () => { const t = KO.wear(c, ""); this.persist(); this.prizePage(t, ""); }));
+    this.robeButtons = robes;
+    const at = worn === undefined ? null : worn ? robes[l.robes.findIndex(p => p.id === worn)] : robes[robes.length - 1];
+    this.page("prizes", "Prize case", [this.label(l.text, "money", true), ...l.own.map(t => this.label(t, "", true)), l.robes.length ? this.label("Your robes", "title2") : null, ...robes, back], at || robes[0] || back, () => this.achievementsPage());
+    this.say((note ? note + " " : "Prize case. ") + (note ? "" : l.text), true);
   }
   // Deleting the boxer: always asked first, with No as the first choice.
   deletePage() {
@@ -646,6 +658,7 @@ class Win {
     const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
     const next = this.button(f.sparring ? "_Back to the gym" : f.challenge ? "_Back to the challenges" : "_Home", () => f.sparring ? this.gymPage() : f.challenge ? this.groupPage(f.challenge.group, f.challenge.id) : this.homePage());
     next.get_style_context().add_class("main");
+    if (f.rewards) this.say(title + " " + f.rewards, true);
     this.page("after", title, [this.label(f.summary, "", true), this.label("Money: $" + this.career.money + ". " + KO.record(this.career) + ".", "money", true), next], next, () => this.homePage());
   }
   // ---- The gym and the shop
@@ -710,7 +723,7 @@ class Win {
     const k = name.length === 1 ? name.toLowerCase() : name;
     if (this.pageId === "mma") { const go = { "1": () => this.startDojo("mma", "fight", ""), "2": () => this.mmaPage("train"), "3": () => this.mmaPage("quick"), "4": () => this.mmaPage("challenges") }[k]; if (go) { go(); return true; } return false; }
     if (this.pageId === "home" && this.career) {
-      const c = this.career, map = { "1": () => this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()), "9": () => this.beforeFight(() => this.challengesPage()), "0": () => this.dojoPage(), m: () => this.mmaPage() };
+      const c = this.career, map = { "1": () => this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()), "9": () => this.beforeFight(() => this.challengesPage()), "0": () => this.dojoPage(), m: () => this.mmaPage(), a: () => this.achievementsPage() };
       if (map[k]) { map[k](); return true; } return false;
     }
     if (!live) return false;
@@ -772,10 +785,12 @@ async function selfTest(w) {
   await pause(1700); must(w.pageId === "gym", "back at the gym");
   w.career.money += 1000; w.shopPage(); w.shopButtons[0].clicked(); must(w.career.gear.indexOf("gloves") >= 0, "gloves");
   // A challenge: from its page, one short fight, then its result and the way back to the challenges.
-  w.challengesPage(); must(w.pageId === "challenges" && w.challengeButtons.length === KO.GROUPS.length + 1, "the challenges page"); await shot("l5-challenges");
-  w.challengeButtons[0].clicked(); must(w.pageId === "list", "the career goals"); await shot("l5-goals"); w.back(); must(w.pageId === "challenges", "back from the goals");
+  w.challengesPage(); must(w.pageId === "challenges" && w.challengeButtons.length === KO.GROUPS.length, "the challenges page"); await shot("l5-challenges");
+  w.career.prizes = { mug: 1, goldrobe: 1 }; w.homePage(); w.achievementsPage(); must(w.pageId === "achievements" && w.achieveButtons.length === KO.CATEGORIES.length + 1, "the achievements"); await shot("l5-achievements");
+  w.achieveButtons[1].clicked(); must(w.pageId === "list", "one kind of achievement"); await shot("l5-goals"); w.back(); must(w.pageId === "achievements", "back from the list");
+  w.achieveButtons[0].clicked(); must(w.pageId === "prizes", "the prize case"); w.robeButtons[0].clicked(); must(w.career.robe === "goldrobe" && w.win.get_focus() === w.robeButtons[0], "wearing the robe, focus kept"); await shot("l5-prizes"); w.robeButtons[1].clicked(); must(!w.career.robe, "no robe"); w.challengesPage();
   let listed = 0; for (const x of KO.GROUPS) { w.groupPage(x.id); listed += w.groupButtons.length; } must(listed === KO.CHALLENGES.length, "every special fight is in a group: " + listed); w.challengesPage();
-  w.challengeButtons[1].clicked(); must(w.pageId === "group" && w.win.get_focus() === w.groupButtons[0], "the first group, on its first fight"); await shot("l5-group");
+  w.challengeButtons[0].clicked(); must(w.pageId === "group" && w.win.get_focus() === w.groupButtons[0], "the first group, on its first fight"); await shot("l5-group");
   w.groupButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
   for (let i = 0; i < 6000 && !g.over; i++) { w.booth.stop(); if (g.phase !== "round" && g.phase !== "down") w.run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) w.key("space"); if (i % 5 === 0) w.key(["jab", "cross", "hook", "body"][i % 4]); await pause(10); }
   must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId); w.win.get_focus().clicked(); must(w.pageId === "group" && w.win.get_focus() === w.groupButtons[0], "back in the group, on the fight just played");

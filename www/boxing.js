@@ -79,7 +79,7 @@ var GEAR = [
 function newCareer(name, stance, seed) {
   var rng = makeRng(seed || 4242), used = {};
   var c = { version: 1, name: name || "Kid Sona", stance: stance === "southpaw" ? "southpaw" : "orthodox", power: 40, speed: 40, stamina: 40, defense: 40, chin: 45, footwork: 40,
-    money: 200, energy: 3, wins: 0, losses: 0, draws: 0, kos: 0, circuit: 0, fightInCircuit: 0, gear: [], history: [], belts: [], drills: {}, challenges: {}, goals: {}, totals: {}, defenses: 0, bonusMet: 0, opponents: [], seed: seed || 4242 };
+    money: 200, energy: 3, wins: 0, losses: 0, draws: 0, kos: 0, circuit: 0, fightInCircuit: 0, gear: [], history: [], belts: [], drills: {}, challenges: {}, goals: {}, totals: {}, prizes: {}, allWins: 0, quickWins: 0, robe: "", defenses: 0, bonusMet: 0, opponents: [], seed: seed || 4242 };
   CIRCUITS.forEach(function (ci, i) {
     for (var k = 0; k < ci.fights; k++) c.opponents.push(Object.assign(newOpponent(rng, ci.levels[0] + (ci.levels[1] - ci.levels[0]) * k / Math.max(1, ci.fights - 1), used), { circuit: i }));
   });
@@ -89,7 +89,7 @@ function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function fixCareer(c) {
   if (!isObj(c) || !Array.isArray(c.opponents) || typeof c.power !== "number") return null;
   ["gear", "history", "belts"].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
-  ["drills", "challenges", "goals", "totals"].forEach(function (k) { if (!isObj(c[k])) c[k] = {}; });
+  ["drills", "challenges", "goals", "totals", "prizes"].forEach(function (k) { if (!isObj(c[k])) c[k] = {}; });
   if (typeof c.defenses !== "number") c.defenses = 0;
   if (typeof c.bonusMet !== "number") c.bonusMet = 0;
   return c;
@@ -117,7 +117,7 @@ function profile(c) {
   return [c.name + ", a " + c.stance + " boxer. Record: " + record(c) + ".", s + ".", "Money: $" + c.money + ". Gym sessions left before your next fight: " + c.energy + ".",
     c.gear.length ? "Your gear: " + c.gear.map(function (g) { return gearItem(g).name; }).join(", ") + "." : "No special gear yet.",
     (c.belts.length ? "Belts: " + c.belts.join(", ") + "." : "No belts yet.") + (c.defenses ? " Title defenses: " + c.defenses + "." : ""),
-    "Special fights done: " + challengesDone(c) + " of " + CHALLENGES.length + ". Career goals done: " + goalsDone(c) + " of " + GOALS.length + ". Trainer's challenges met: " + (c.bonusMet || 0) + "."];
+    "Special fights done: " + challengesDone(c) + " of " + CHALLENGES.length + ". Achievements: " + goalsDone(c) + " of " + GOALS.length + ", rank " + goalRank(c) + ". Prizes: " + prizesWon(c) + " of " + PRIZES.length + ". Trainer's challenges met: " + (c.bonusMet || 0) + "."];
 }
 function gearItem(id) { for (var i = 0; i < GEAR.length; i++) if (GEAR[i].id === id) return GEAR[i]; return null; }
 function buy(c, id) {
@@ -166,7 +166,7 @@ function fightStart(f) {
   ev.push({ music: "walkout" });
   ev.push(sayEv("Ladies and gentlemen, welcome to " + f.venue + "! The main event of the evening, " + f.rounds + " rounds of boxing!", "ring"));
   ev.push(sayEv("In the blue corner, with a record of " + o.wins + " wins and " + o.losses + " losses, " + o.name + "... " + o.nick + "!", "ring"));
-  ev.push(sayEv("And in the red corner, with a record of " + c.wins + " wins and " + c.losses + " losses, " + c.name + "!", "ring"));
+  ev.push(sayEv("And in the red corner, " + robeText(c) + "with a record of " + c.wins + " wins and " + c.losses + " losses, " + c.name + "!", "ring"));
   ev.push(sayEv("Our opponent tonight is a " + STYLES[o.style].name + ", fighting " + o.stance + ". " + STYLES[o.style].talk, "trainer"));
   if (f.challenge) ev.push(sayEv("Your challenge: " + f.challenge.name + ". " + f.challenge.about + " It does not count on your record.", "trainer"));
   if (f.bonus) ev.push(sayEv("My challenge for you tonight: " + f.bonus.about + " That is worth $" + f.bonusPay + " extra.", "trainer"));
@@ -457,7 +457,7 @@ function finish(f) {
   f.summary = "You landed " + f.you.landed + " of " + f.you.thrown + " punches, " + acc + " percent. He landed " + f.them.landed + " of " + f.them.thrown + ". Knockdowns: you scored " + f.them.kdTotal + ", and went down " + f.you.kdTotal + ".";
   if (f.sparring) { gain(c, "defense", 1); gain(c, "footwork", 1); f.summary += " Good sparring: defense and footwork up by 1."; ev.push(sayEv("Good work today. " + f.summary, "trainer")); return ev; }
   if (f.challenge) return ev.concat(challengeFinish(f));
-  if (f.quick) { ev.push(sayEv(f.summary, "color")); return ev; }
+  if (f.quick) return ev.concat(withRewards(f, { quick: true }));
   var ci = CIRCUITS[c.circuit] || CIRCUITS[CIRCUITS.length - 1];
   var champ = careerOver(c);
   var purse = Math.round((champ ? 15000 : ci.purse) * (f.result === "you" ? 1 : f.result === "draw" ? 0.6 : 0.4) * (f.how === "KO" || f.how === "TKO" ? 1.25 : 1));
@@ -473,16 +473,21 @@ function finish(f) {
   if (champ) lines.push(f.result === "you" ? "You keep your world title! That is " + count(c.defenses, "title defense") + "." : f.result === "draw" ? "A draw, so you keep your title. He wants another try." : "He beat you tonight, but your contract gives you a rematch before the belt changes hands. Train hard!");
   else if (f.result === "you" && c.fightInCircuit >= ci.fights) {
     var belt = ci.id === "world" ? "the world championship" : ci.name.replace("the ", "") + " title";
-    c.belts.push(belt); c.circuit++; c.fightInCircuit = 0;
+    f.belt = belt; c.belts.push(belt); c.circuit++; c.fightInCircuit = 0;
     lines.push(c.circuit >= CIRCUITS.length ? "You are the champion of the world! What a career! Now defend your title: new challengers are waiting." : "You win " + belt + "! Next stop: " + CIRCUITS[c.circuit].name + ", with " + CIRCUITS[c.circuit].rounds + "-round fights.");
     ev.push({ music: "victory" });
   } else if (f.result === "them") lines.push("You'll get a rematch. Train hard, and come back stronger.");
-  var news = goalNews(c); if (news) lines.push(news);
   f.summary = lines.join(" ");
-  ev.push(sayEv(f.summary, "color"));
-  return ev;
+  return ev.concat(withRewards(f, { career: true, title: f.belt || (champ && f.result === "you") }));
 }
-function gain(c, stat, n) { c[stat] = clamp(c[stat] + n, 1, 99); }
+// The last words of a fight: the prize for a win, the achievements, and their sound. f.rewards is said again on the page after the fight.
+function withRewards(f, o) {
+  o.stopped = f.how === "KO" || f.how === "TKO";
+  var w = rewards(f.career, f.rng, f.result === "you", o); f.rewards = w.text;
+  if (w.text) f.summary += " " + w.text;
+  return w.ev.concat([sayEv(f.summary, "color")]);
+}
+function gain(c, stat, n) { c[stat] = clamp((c[stat] || 20) + n, 1, 99); }   // Kicks and Grappling start at 20, the first time you go to the Dojo
 function fightStatus(f) {
   var y = f.you, b = f.them, left = Math.max(0, Math.round(f.roundLen - f.clock));
   return "Round " + f.round + " of " + f.rounds + ", " + left + " seconds left. Your health " + Math.round(y.hp) + ", stamina " + Math.round(y.stam) + ". His health " + Math.round(b.hp) + ", stamina " + Math.round(b.stam) + ". You are " + distWords(f) + "." + (f.challenge ? " Challenge: " + f.challenge.left(f) : f.bonus ? " Your trainer's challenge: " + f.bonus.left(f) : "");
@@ -691,7 +696,7 @@ var TRAINER_GOALS = [
 function trainerGoal(c) { return TRAINER_GOALS[((c.seed || 0) + (c.history || []).length * 5) % TRAINER_GOALS.length]; }
 function bonusPay(c) { return Math.round((careerOver(c) ? 15000 : CIRCUITS[c.circuit].purse) / 4); }
 
-// ---- Career goals: they count by themselves, over all your career fights (1.7.0) -----------------------------------------
+// ---- Achievements: they count by themselves, over everything you do (1.7.0). In the code they are "goals". -----------------------------------------
 function addTotals(c, f) {
   if (!isObj(c.totals)) c.totals = {};
   var t = c.totals, s = f.stats, add = function (k, n) { t[k] = (t[k] || 0) + n; };
@@ -707,9 +712,22 @@ function bestRow(ok) { return function (c) { var n = 0, best = 0; (c.history || 
 function wonIt(h) { return h.result === "you"; }
 function lowest(c) { return Math.min(c.power, c.speed, c.stamina, c.defense, c.chin, c.footwork); }
 function highest(c) { return Math.max(c.power, c.speed, c.stamina, c.defense, c.chin, c.footwork); }
-var GOALS = [];
+// The things you can win for your prize case. A robe can be worn into the ring, and the announcer tells everyone.
+var PRIZES = [
+  ["mug", "a coffee mug with your face on it"], ["towel", "a towel signed by your corner"], ["poster", "your first fight poster"], ["bobble", "a bobblehead of you, with a head that is much too big"], ["whistle", "a referee's old whistle"],
+  ["stool", "the wobbly stool from your corner"], ["bucket", "a lucky spit bucket, washed, twice"], ["laces", "a pair of golden glove laces"], ["ticket", "a framed ticket from a sold-out night"], ["cap", "a trainer's cap that smells of liniment"],
+  ["socks", "lucky socks that nobody may wash"], ["photo", "a photo with the ring announcer"], ["bell", "a little brass bell"], ["card", "your own trading card"], ["bag", "a gym bag with your name on it"], ["duck", "a rubber duck with boxing gloves"],
+  ["bluerobe", "a plain blue robe", 1], ["bathrobe", "a fluffy hotel bathrobe", 1]
+].map(function (x) { return { id: x[0], name: x[1], rank: "common", robe: !!x[2] }; }).concat([
+  ["gloves", "a champion's old gloves, signed"], ["scorecard", "a judge's scorecard from a title fight"], ["statue", "a bronze statue of your best punch"], ["key", "the key to the city"], ["mic", "the ring announcer's microphone"],
+  ["canvas", "a piece of canvas from a famous knockout"], ["song", "a walkout song written about you"], ["leopardrobe", "a leopard-spotted robe", 1], ["silverrobe", "a silver robe that rustles like rain", 1], ["dragonrobe", "a red robe with a dragon on the back", 1]
+].map(function (x) { return { id: x[0], name: x[1], rank: "rare", robe: !!x[2] }; }), [
+  ["goldgloves", "a pair of solid gold gloves"], ["bronco", "a stubborn old racehorse named Uppercut"], ["museum", "your own corner in the boxing museum"], ["street", "a street named after you"], ["goldrobe", "a golden robe with your name in diamonds", 1], ["lionrobe", "the lion robe of the first world champion", 1]
+].map(function (x) { return { id: x[0], name: x[1], rank: "legendary", robe: !!x[2] }; }));
+
+var GOALS = [], category = "career";
 // One kind of goal, in steps: each step is [how many, name, money].
-function goalSteps(id, stat, value, about, steps) { steps.forEach(function (st) { GOALS.push({ id: id + st[0], name: st[1], about: about.replace("#", st[0]), need: st[0], value: value, money: st[2], stat: stat }); }); }
+function goalSteps(id, stat, value, about, steps) { steps.forEach(function (st) { GOALS.push({ cat: category, id: id + st[0], name: st[1], about: about.replace("#", st[0]), need: st[0], value: value, money: st[2], stat: stat }); }); }
 goalSteps("wins", "stamina", function (c) { return c.wins; }, "Career wins: #.", [[1, "On the board", 100], [3, "Prospect", 200], [5, "Rising star", 400], [10, "Ten up", 1000], [15, "Veteran", 2000], [20, "Hall of fame", 3000], [30, "All-time great", 6000]]);
 goalSteps("kos", "power", function (c) { return c.kos; }, "Career knockouts: #.", [[1, "Lights out", 150], [3, "Heavy hands", 300], [6, "Knockout king", 800], [10, "Wrecking ball", 1500], [15, "Most feared", 3000]]);
 goalSteps("belts", "defense", function (c) { return c.belts.length; }, "Belts won: #.", [[1, "First belt", 300], [2, "Two belts", 800], [3, "Three belts", 2000], [4, "Champion of the world", 5000]]);
@@ -718,6 +736,7 @@ goalSteps("row", "footwork", bestRow(wonIt), "Career wins in a row: #.", [[3, "H
 goalSteps("korow", "power", bestRow(isKO), "Knockouts in a row: #.", [[2, "Back to back", 300], [4, "Do not blink", 1200]]);
 goalSteps("roundone", "speed", function (c) { return past(c, function (h) { return isKO(h) && h.round === 1; }); }, "Career knockouts in round one: #.", [[1, "Quick work", 400], [3, "Leave your coat on", 1500]]);
 goalSteps("cards", "stamina", function (c) { return past(c, function (h) { return wonIt(h) && /decision/.test(h.how); }); }, "Career wins on the judges' cards: #.", [[1, "The judges like you", 200], [4, "Ring general", 900]]);
+category = "punches";
 goalSteps("landed", "speed", total("landed"), "Punches landed in career fights: #.", [[100, "Hundred club", 200], [500, "Five hundred", 1000], [1000, "A thousand punches", 2500]]);
 goalSteps("jab", "speed", total("jab"), "Jabs landed in career fights: #.", [[50, "Good jab", 200], [200, "Great jab", 1000]]);
 goalSteps("cross", "power", total("cross"), "Right hands landed in career fights: #.", [[25, "Straight right", 200], [100, "Right on time", 1000]]);
@@ -730,10 +749,98 @@ goalSteps("blocks", "defense", total("blocks"), "Punches blocked in career fight
 goalSteps("downs", "power", total("downs"), "Knockdowns scored in career fights: #.", [[5, "Timber", 300], [20, "Lumberjack", 1500]]);
 goalSteps("upright", "chin", total("upright"), "Career wins without going down: #.", [[5, "Solid", 800]]);
 goalSteps("offfloor", "chin", total("offfloor"), "Career wins after being knocked down: #.", [[1, "Off the floor", 500]]);
+category = "training";
 goalSteps("trainer", "footwork", function (c) { return c.bonusMet || 0; }, "Trainer's challenges met: #.", [[3, "Good listener", 300], [8, "Star pupil", 1200]]);
 goalSteps("special", "stamina", challengesDone, "Special fights done: #.", [[10, "Challenge taker", 500], [30, "Halfway there", 2000], [60, "Every last one", 10000]]);
 goalSteps("allround", "footwork", lowest, "Every one of your stats at #.", [[60, "All-round boxer", 1000]]);
 goalSteps("topstat", "stamina", highest, "One of your stats at #.", [[90, "World-class talent", 1500]]);
+// The cage, the Dojo, training, prizes: achievements outside the boxing career.
+function cageOf(k) { return function (c) { var v = isObj(c.mma) ? c.mma[k] : 0; return Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : v || 0; }; }
+function dojoOf(c, art) { return isObj(c.dojo) && isObj(c.dojo[art]) ? c.dojo[art] : { belt: 0, wins: 0, lessons: {}, drills: {} }; }
+function beltOf(art) { return function (c) { return dojoOf(c, art).belt || 0; }; }
+function lessonsAll(c) { return Object.keys(dojoOf(c, "karate").lessons || {}).length + Object.keys(dojoOf(c, "jiujitsu").lessons || {}).length + cageOf("lessons")(c); }
+function goodDrills(c) { return [c.drills, dojoOf(c, "karate").drills, dojoOf(c, "jiujitsu").drills, isObj(c.mma) ? c.mma.drills : null].reduce(function (n, d) { return n + Object.keys(d || {}).filter(function (k) { return d[k] >= 90; }).length; }, 0); }
+function sportsWon(c) { return (c.wins > 0) + (cageOf("wins")(c) > 0) + (dojoOf(c, "karate").wins > 0) + (dojoOf(c, "jiujitsu").wins > 0); }
+function prizesWon(c) { return PRIZES.filter(function (p) { return (c.prizes || {})[p.id]; }).length; }
+category = "cage";
+goalSteps("cagewins", "kicks", cageOf("wins"), "Cage career wins: #.", [[1, "Cage debut", 200], [5, "Cage regular", 700], [10, "King of the cage", 2000]]);
+goalSteps("cagekos", "power", cageOf("kos"), "Cage career knockouts: #.", [[1, "Good night", 250], [5, "Highlight reel", 1200]]);
+goalSteps("cagesubs", "grappling", cageOf("subs"), "Cage career wins by submission: #.", [[1, "Tap out", 250], [5, "Snake in the grass", 1200]]);
+goalSteps("cagebelts", "kicks", cageOf("belts"), "Cage belts won: #.", [[1, "Regional ruler", 500], [3, "Champion of the cage", 5000]]);
+goalSteps("cagedefenses", "grappling", cageOf("defenses"), "Cage title defenses: #.", [[1, "Not letting go", 2000], [5, "Cage dynasty", 6000]]);
+goalSteps("cagechallenges", "stamina", cageOf("challenges"), "Cage challenges done: #.", [[5, "Up for anything", 500], [20, "Nothing left to prove", 5000]]);
+category = "training";
+goalSteps("karate", "kicks", beltOf("karate"), "Karate belts earned after white: #.", [[1, "A little color", 200], [3, "Serious student", 900], [6, "Black belt", 3000]]);
+goalSteps("jiujitsu", "grappling", beltOf("jiujitsu"), "Jiu-Jitsu belts earned after white: #.", [[1, "Blue belt", 300], [2, "Purple belt", 900], [4, "Black belt on the ground", 3000]]);
+goalSteps("lessons", "defense", lessonsAll, "Lessons passed in the Dojo and the cage: #.", [[3, "Eager to learn", 200], [9, "Teacher's favorite", 1000]]);
+goalSteps("drills", "speed", goodDrills, "Different drills done at 90 percent or better: #.", [[3, "Sharp", 300], [8, "Perfectionist", 2000]]);
+goalSteps("sports", "footwork", sportsWon, "Kinds of fighting won: boxing, cage, karate and jiu-jitsu. You need all #.", [[4, "Complete fighter", 2000]]);
+category = "prizes";
+goalSteps("allwins", "stamina", function (c) { return c.allWins || 0; }, "Wins of any kind, quick fights and challenges too: #.", [[5, "Winner", 150], [25, "Habit of winning", 700], [100, "Hundred wins", 5000]]);
+goalSteps("quickwins", "speed", function (c) { return c.quickWins || 0; }, "Quick fights won: #.", [[3, "Just for fun", 150], [15, "Weekend warrior", 800]]);
+goalSteps("prizes", "chin", prizesWon, "Prizes in your prize case: #.", [[1, "First trophy", 100], [10, "Collector", 700], [20, "Museum", 2000], [PRIZES.length, "Everything there is", 8000]]);
+category = "last";
+goalSteps("everything", "power", function (c) { return goalsDone(c); }, "Every other achievement: #.", [[GOALS.length, "Living legend", 20000]]);
+
+// Medals and points: the more an achievement pays, the better its medal.
+var MEDALS = { bronze: 10, silver: 25, gold: 50, platinum: 100 };
+function medal(g) { return g.cat === "last" ? "platinum" : g.money >= 2000 ? "gold" : g.money >= 500 ? "silver" : "bronze"; }
+var CATEGORIES = [
+  { id: "career", name: "Boxing career" }, { id: "punches", name: "Punches and defense" }, { id: "cage", name: "Mixed Martial Arts" },
+  { id: "training", name: "Dojo and training" }, { id: "prizes", name: "Wins and prizes" }, { id: "last", name: "The last one" }
+];
+function goalPoints(c) { return GOALS.reduce(function (n, g) { return n + ((c.goals || {})[g.id] ? MEDALS[medal(g)] : 0); }, 0); }
+var RANKS = [[0, "Newcomer"], [40, "Local hero"], [150, "Crowd favorite"], [350, "Contender"], [650, "Star"], [1000, "Superstar"], [1500, "Legend"]];
+function goalRank(c) { var p = goalPoints(c), r = RANKS[0][1]; RANKS.forEach(function (x) { if (p >= x[0]) r = x[1]; }); return r; }
+function achievementText(c) {
+  var p = goalPoints(c), next = RANKS.filter(function (x) { return x[0] > p; })[0], n = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+  GOALS.forEach(function (g) { if ((c.goals || {})[g.id]) n[medal(g)]++; });
+  return "Your rank: " + goalRank(c) + ", with " + p + " points." + (next ? " Next rank: " + next[1] + ", at " + next[0] + " points." : "") + " " + goalsDone(c) + " of " + GOALS.length + " achievements: " + n.bronze + " bronze, " + n.silver + " silver, " + n.gold + " gold" + (n.platinum ? ", and the platinum one" : "") + ".";
+}
+function categoryLines(c) {
+  return CATEGORIES.map(function (k, i) { var l = GOALS.filter(function (g) { return g.cat === k.id; }), n = l.filter(function (g) { return (c.goals || {})[g.id]; }).length; return { id: k.id, name: k.name, label: (i + 1) + ". " + k.name + ": " + n + " of " + l.length + " done" }; });
+}
+function goalLine(c, g) { return cap(medal(g)) + ": " + g.name + ". " + g.about + " You have " + Math.min(g.value(c), g.need) + ". Reward $" + g.money + " and " + g.stat + " up by 1."; }
+// The three open achievements you are closest to.
+function nearestGoals(c) {
+  return GOALS.filter(function (g) { return !(c.goals || {})[g.id] && g.cat !== "last"; }).map(function (g, i) { return { g: g, i: i, part: g.value(c) / g.need }; }).sort(function (a, b) { return b.part - a.part || a.g.money - b.g.money || a.i - b.i; }).slice(0, 3).map(function (x) { return goalLine(c, x.g); });
+}
+
+// ---- Prizes: something for every win (1.7.0) -------------------------------------------------------------------------------
+var PRIZES_ON = true;
+function setPrizes(on) { PRIZES_ON = !!on; }   // for tests that count money
+function pickPrize(c, rng, o) {
+  var x = rng() * 100, rank = o.title ? (x < 50 ? "legendary" : "rare") : o.career ? (x < 10 ? "legendary" : x < 40 ? "rare" : "common") : x < 3 ? "legendary" : x < 20 ? "rare" : "common";
+  var order = [rank, "common", "rare", "legendary"];
+  for (var i = 0; i < order.length; i++) { var l = PRIZES.filter(function (p) { return p.rank === order[i] && !(c.prizes || {})[p.id]; }); if (l.length) return rng.pick(l); }
+  return null;
+}
+// After a win: a thing for the prize case, money, a training session, or a stat. o: career, title, stopped (a knockout or a tap), quick.
+function winPrize(c, rng, o) {
+  if (!isObj(c.prizes)) c.prizes = {};
+  c.allWins = (c.allWins || 0) + 1; if (o.quick) c.quickWins = (c.quickWins || 0) + 1;
+  var thing = o.title || rng() < (o.career ? 0.6 : 0.35) + (o.stopped ? 0.15 : 0) ? pickPrize(c, rng, o) : null;
+  if (thing) { c.prizes[thing.id] = 1; return "You win a prize: " + thing.name + "! " + (thing.rank === "legendary" ? "That one is legendary. " : thing.rank === "rare" ? "That is a rare one. " : "") + (thing.robe ? "You can wear it into the ring: choose it in your prize case. " : "") + "Your prize case has " + prizesWon(c) + " of " + PRIZES.length + "."; }
+  var r = rng();
+  if (r < 0.25) { c.energy = Math.min(5, c.energy + 1); return "You win a prize: a free training session. You have " + c.energy + " now."; }
+  if (r < (o.career ? 0.5 : 0.35)) { var k = rng.pick(["power", "speed", "stamina", "defense", "chin", "footwork"]); gain(c, k, 1); return "You win a prize: a session with a famous trainer. Your " + k + " goes up by 1, to " + c[k] + "."; }
+  var m = Math.round((o.career ? rng.range(100, 400) * (1 + c.circuit) : rng.range(40, 150)) / 10) * 10; c.money += m;
+  return "You win a prize: $" + m + " from " + rng.pick(["a happy sponsor", "the crowd's raffle", "a glove company", "the promoter"]) + ".";
+}
+// What every fight ends with: the prize when you won, and the achievements you reached. The text, and the sound that goes with it.
+function rewards(c, rng, won, o) {
+  if (!PRIZES_ON) return { text: "", ev: [] };
+  var prize = won ? winPrize(c, rng, o || {}) : "", news = goalNews(c), text = [prize, news].filter(Boolean).join(" ");
+  return { text: text, ev: text ? [sndEv(news ? "achievement" : "prize", 0, 0.9)] : [] };
+}
+// The prize case: what you have, what is still out there, and the robes you can wear.
+function prizeLines(c) {
+  var own = PRIZES.filter(function (p) { return (c.prizes || {})[p.id]; }), left = function (r) { return PRIZES.filter(function (p) { return p.rank === r && !(c.prizes || {})[p.id]; }).length; };
+  return { text: own.length + " of " + PRIZES.length + " prizes." + (own.length < PRIZES.length ? " Still to find: " + left("common") + " common, " + left("rare") + " rare, and " + left("legendary") + " legendary. Every win brings a prize; career wins, knockouts and titles bring the best ones." : " You have them all!"),
+    own: own.map(function (p) { return cap(p.name) + ", " + p.rank + "."; }), robes: own.filter(function (p) { return p.robe; }) };
+}
+function wear(c, id) { var p = PRIZES.filter(function (x) { return x.id === id && x.robe; })[0]; c.robe = p && (c.prizes || {})[id] ? id : ""; return c.robe ? "You will wear " + p.name + " into the ring." : "No robe. Just you and your gloves."; }
+function robeText(c) { var p = c.robe && PRIZES.filter(function (x) { return x.id === c.robe; })[0]; return p ? "wearing " + p.name + ", " : ""; }
 function goalsDone(c) { return GOALS.filter(function (g) { return (c.goals || {})[g.id]; }).length; }
 // Gives the reward for every goal reached since the last time, and tells about it. Empty when there is nothing new.
 function goalNews(c) {
@@ -744,21 +851,21 @@ function goalNews(c) {
     GOALS.forEach(function (g) { if (!c.goals[g.id] && g.value(c) >= g.need) { c.goals[g.id] = true; c.money += g.money; money += g.money; gain(c, g.stat, 1); got.push(g); again = true; } });
   }
   if (!got.length) return "";
-  return (got.length === 1 ? "Career goal reached: " : got.length + " career goals reached: ") + got.map(function (g) { return g.name; }).join(", ") + ". You earn $" + money + ", and " +
-    (got.length === 1 ? "your " + got[0].stat + " goes up by 1." : "a stat goes up by 1 for each.") + " Goals done: " + goalsDone(c) + " of " + GOALS.length + ".";
+  return (got.length === 1 ? "Achievement! " : got.length + " achievements! ") + got.map(function (g) { return g.name + ", " + medal(g); }).join("; ") + ". You earn $" + money + ", and " +
+    (got.length === 1 ? "your " + got[0].stat + " goes up by 1." : "a stat goes up by 1 for each.") + " Your rank: " + goalRank(c) + ", " + goalPoints(c) + " points.";
 }
-// The Career goals page: what is still open first, then what is done.
-function goalLines(c) {
+// One page of achievements: what is still open first, then what is done.
+function goalLines(c, cat) {
   var open = [], done = [];
   GOALS.forEach(function (g) {
-    if ((c.goals || {})[g.id]) done.push(g.name + ", done. " + g.about);
-    else open.push(g.name + ". " + g.about + " You have " + Math.min(g.value(c), g.need) + ". Reward $" + g.money + " and " + g.stat + " up by 1.");
+    if (cat && g.cat !== cat) return;
+    if ((c.goals || {})[g.id]) done.push(cap(medal(g)) + ": " + g.name + ", done. " + g.about); else open.push(goalLine(c, g));
   });
   return { open: open, done: done };
 }
 // The question before a profile is deleted.
 function deleteText(c) {
-  return "Delete " + c.name + "? This removes your boxer for good: the record of " + record(c) + ", $" + c.money + ", your gear and belts, your challenges and goals, and your Dojo and cage progress. It cannot be undone. Your settings stay.";
+  return "Delete " + c.name + "? This removes your boxer for good: the record of " + record(c) + ", $" + c.money + ", your gear and belts, your challenges, achievements and prizes, and your Dojo and cage progress. It cannot be undone. Your settings stay.";
 }
 function challengeFinish(f) {
   var c = f.career, ch = f.challenge, met = ch.goal(f), first = met && !(c.challenges || {})[ch.id];
@@ -769,9 +876,8 @@ function challengeFinish(f) {
   else if (met) line += " You had already done this one, so there is no reward this time.";
   line += " Challenges done: " + challengesDone(c) + " of " + CHALLENGES.length + ".";
   if (met && challengesDone(c) === CHALLENGES.length && first) line += " You have done every challenge! What a fighter!";
-  var news = goalNews(c); if (news) line += " " + news;
   f.summary += " " + line;
-  return [sayEv(f.summary, "color")];
+  return withRewards(f, {});
 }
 
 // ---- The gym: drills you play in real time ----------------------------------------------------------------------
@@ -1015,10 +1121,11 @@ var HELP_TEXT = [
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen. There are " + CHALLENGES.length + " special fights in " + GROUPS.length + " groups, from first steps to world class, each with a goal, like a first-round knockout, 12 misses, 20 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
-  "Career goals, on the Challenges page: " + GOALS.length + " goals that count by themselves over your whole career, like 10 wins, 5 knockouts in a row or 500 punches landed. Each one pays money and raises a stat by 1. Punches are counted from version 1.7.0 on.",
+  "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, the Dojo, training, and prizes, like 10 wins, 500 punches landed, or a black belt. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells you which three you are closest to.",
+  "Prizes: every fight you win brings a prize, in boxing, in the cage and in the Dojo, and in quick fights and challenges too. It can be money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
   "Your trainer's challenge: every career fight has one, like landing 10 jabs or not going down. The home screen tells you which. Meet it and you earn a quarter of the purse extra, win or lose. S in the fight tells how far you are.",
   "After the world title, the career goes on: defend your belt against new challengers, each a little stronger, as many times as you like.",
-  "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, and Dojo and cage progress. It asks first. Your settings stay. Then you can make a new boxer.",
+  "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, achievements and prizes, and Dojo and cage progress. It asks first. Your settings stay. Then you can make a new boxer.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
   "The Dojo, key 0 on the home screen, has tabs for Karate and Jiu-Jitsu. Each has three lessons with a teacher, two drills, and bouts or matches against other students. In Karate: J punch, F front kick, D side kick, H roundhouse kick, and the arrows block: Up high, Left or Right in the middle, Down low. Score right after you block. In Jiu-Jitsu the arrows move: Up passes, sweeps or moves up a position, Down keeps your base or bridges, Left and Right shrimp and frame against passes. A armbar, G triangle, K kimura, N rear-naked choke, each from its own position; finish it at the top of the rising tone. When he locks one on you, press Up again and again to fight out, or Q to tap. Lessons raise Kicks and Grappling, drills and bouts use training sessions, and wins earn stripes and new belts. Fighting with just the arrow keys works here too: in Karate, when a strike is coming the arrows block, and otherwise Up is a roundhouse kick, Left a front kick, Right a side kick and Down a punch; in Jiu-Jitsu, Right goes for the submission that works from where you are, any arrow finishes it, and Down taps out when you are caught.",
   "Mixed Martial Arts, key M on the home screen, is a career of its own beside the boxing. It is open from the start. Key 1 there is your next cage fight, 2 is Train, 3 is the Quick cage fight, and 4 is the Cage challenges. Train has three lessons with a coach, which teach every sound and key, five drills, and sparring. Cage fights are three rounds of five minutes, five rounds for the world title. The Quick cage fight is a minigame: three rounds of two minutes against anyone you choose, with nothing at stake. The punches are the boxing keys: J, K, U, I, O and M. L is a leg kick, F a kick to the body, H a head kick, T a takedown, C ties him up against the cage, and E breaks away or gets you up from the ground. The arrows defend: Left or Right slips a straight punch or a kick to the body, Down ducks a hook, blocks a body shot, checks a leg kick and sprawls against a takedown, and Up gets you away from an uppercut or a head kick. On the ground, Up moves you to a better position or covers you, J punches from the top, and A, G, K and N are the submissions, finished at the top of the rising tone with Space. If he locks one on you, press Up again and again, or Q to tap. There is a career of its own, from a regional cage show to the world cage title and its defenses, and twenty cage challenges. To begin the home screen with Mixed Martial Arts instead of boxing, choose it when you make your boxer, or in Settings.",
@@ -1032,7 +1139,7 @@ var HELP_TEXT = [
 
 return {
   VERSION: VERSION, NAME: NAME, LEVELS: LEVELS, STYLES: STYLES, CIRCUITS: CIRCUITS, GEAR: GEAR, PUNCHES: PUNCHES, DRILLS: DRILLS, HELP_TEXT: HELP_TEXT,
-  makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, nextText: nextText, deleteText: deleteText, TRAINER_GOALS: TRAINER_GOALS, trainerGoal: trainerGoal, GROUPS: GROUPS, groupLines: groupLines, GOALS: GOALS, goalsDone: goalsDone, goalNews: goalNews, goalLines: goalLines, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
+  makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, nextText: nextText, deleteText: deleteText, TRAINER_GOALS: TRAINER_GOALS, trainerGoal: trainerGoal, GROUPS: GROUPS, groupLines: groupLines, GOALS: GOALS, PRIZES: PRIZES, CATEGORIES: CATEGORIES, setPrizes: setPrizes, rewards: rewards, prizeLines: prizeLines, prizesWon: prizesWon, wear: wear, robeText: robeText, medal: medal, goalPoints: goalPoints, goalRank: goalRank, achievementText: achievementText, categoryLines: categoryLines, nearestGoals: nearestGoals, goalsDone: goalsDone, goalNews: goalNews, goalLines: goalLines, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
   setDamage: setDamage, CHALLENGES: CHALLENGES, challenge: challenge, challengeOpponent: challengeOpponent, challengeLines: challengeLines, challengesDone: challengesDone,
     fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow, fightDodge: fightDodge, tutorialDodge: tutorialDodge,
   newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,

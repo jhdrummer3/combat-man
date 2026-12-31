@@ -60,7 +60,8 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
 
 ## 1.7.0: many more challenges, and deleting a profile (2026-12-30)
 
-- 60 special fights instead of 12, in ten groups; 58 career goals; a trainer's challenge in every
+- 60 special fights instead of 12, in ten groups; achievements with medals and ranks (GOALS in
+  the code); a prize for every win (PRIZES); a trainer's challenge in every
   career fight; and title defenses after the world title. New special fights go at the end of
   CHALLENGES in www/boxing.js, because the place in the list decides who the opponent is.
 - Delete my profile on the home screen, with a question first.

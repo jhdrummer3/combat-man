@@ -104,9 +104,7 @@ A, G, K and N are the submissions. Fighting with just the arrow keys works here 
 
 ## Challenges
 
-There are three kinds, and more than a hundred in all.
-
-**Special fights and career goals** are behind key 9 on the home screen. There are 60 special
+**Special fights** are behind key 9 on the home screen. There are 60 special
 fights in ten groups, each with a goal. The first time you meet a goal you earn money and one of
 your stats goes up by 2. They do not count on your record, and you can try each one again and
 again. S in the fight tells how far you are. The groups:
@@ -124,11 +122,6 @@ again. S in the fight tells how far you are. The groups:
 
 The first groups suit a new boxer on Rookie. The last ones need a boxer trained in the gym.
 
-There are 58 career goals. They count by themselves in your career fights: wins, knockouts, belts,
-wins in a row, punches landed of every kind, punches slipped, and more. Each pays money and
-raises a stat by 1. Punches are counted from version 1.7.0 on; wins, knockouts and belts from
-before count too.
-
 **Your trainer's challenge** comes with every career fight: a small goal, like landing 10 jabs or
 staying on your feet. The home screen tells you which. Meet it, and you earn a quarter of the
 purse extra, win or lose.
@@ -136,10 +129,24 @@ purse extra, win or lose.
 **Title defenses:** the career no longer ends with the world title. New challengers keep coming,
 each a little stronger, and you defend your belt as many times as you like.
 
+## Achievements and prizes
+
+Key A on the home screen.
+
+- **Achievements:** 92 of them, for boxing, the cage, the Dojo, training, and prizes. They count
+  by themselves. Each is a bronze, silver, gold or platinum medal, pays money, and raises a stat
+  by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells
+  you which three you are closest to. Punches and wins of every kind are counted from version
+  1.7.0 on; career wins, knockouts and belts from before count too.
+- **Prizes:** every fight you win brings one, in the ring, in the cage and in the Dojo, and in
+  quick fights and challenges too: money, a training session, a better stat, or one of 34 things
+  for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best
+  ones. Robes can be worn into the ring, and the announcer tells everyone.
+
 ## Delete your profile
 
 Delete my profile, near the end of the home screen, removes your boxer: the record, money, gear,
-belts, challenges and goals, and the Dojo and cage progress. It asks first, and No is the first
+belts, challenges, achievements and prizes, and the Dojo and cage progress. It asks first, and No is the first
 choice. Your settings stay. Then you make a new boxer. There is one profile at a time.
 
 ## Fight with just the arrow keys

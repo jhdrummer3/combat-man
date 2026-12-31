@@ -141,6 +141,15 @@ test("the career keeps skills, belts and records, and the profile and tabs tell 
   c.dojo.karate.lessons.k1 = true;
   assert.strictEqual(DOJO.fix(JSON.parse(JSON.stringify(c))).dojo.karate.lessons.k1, true, "kept through a save");
 });
+test("a win in the Dojo brings a prize, a loss does not", () => {
+  let won = 0, lost = 0;
+  for (let i = 0; i < 40 && !(won && lost); i++) for (const good of [true, false]) {
+    const c = KO.newCareer("Kid", "orthodox", 3), s = DOJO.newSession(c, "karate", "bout", "", { seed: i + 4 }); DOJO.start(s); s.you = good ? 8 : 0; s.them = good ? 0 : 8; s.phase = "go"; s.clock = s.len + 1;
+    for (let n = 0; n < 400 && !s.over; n++) DOJO.tick(s, 0.1, false);
+    assert(s.over); if (s.result === "you") { won++; assert(/You win a prize/.test(s.summary) && c.allWins === 1, s.summary); } else { lost++; assert(!/prize/.test(s.summary)); }
+  }
+  assert(won && lost);
+});
 test("every sound the Dojo plays exists, and every button's action is understood", () => {
   const fs = require("fs"), src = fs.readFileSync(require.resolve("../www/dojo.js"), "utf8");
   for (const m of src.matchAll(/sndEv\("(\w+)"/g)) assert(SK.SOUND_NAMES.includes(m[1]), "sound " + m[1]);
