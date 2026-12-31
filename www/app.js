@@ -223,14 +223,16 @@ function homePage(note) {
   const goals = KO.goalNews(c), next = KO.nextText(c); if (goals) persist();
   const fightB = btn(fightLabel(opp), () => beforeFight(() => startFight(opp, false)), "main", "1");
   const cageB = btn("M. Mixed Martial Arts: train, fight, and quick cage fights", () => mmaPage(), S.sport === "mma" ? "main" : "", "m"), cage = S.sport === "mma";
-  page("home", c.name, [
+  page("home", c.name, [   // the numbers go 1 to 9, then 0, then the letters: keep them in that order
     para(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money"), goals ? para(goals) : null, para(next),
-    cage ? cageB : null, fightB, cage ? null : cageB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
+    cage ? cageB : null, fightB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
     btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(MMA.profileLines(c), ["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
     btn("6. Quick fight: an exhibition, off the record", () => beforeFight(quickPage), "", "6"),
+    btn("7. Settings", settingsPage, "", "7"),
+    btn("8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => startTutorial(homePage), "", "8"),
+    btn("9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => beforeFight(challengesPage), "", "9"),
     btn("0. Learn to pick a man up and throw him: a short lesson with your trainer" + (c.throwTutorial ? "" : " (new!)"), () => startTutorial(homePage, "throw"), "", "0"),
-    btn("9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => beforeFight(challengesPage), "", "9"), btn("A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => achievementsPage(), "", "a"), btn("7. Settings", settingsPage, "", "7"),
-    btn("8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => startTutorial(homePage), "", "8"), btn("Help", helpPage, "", "F1"),
+    cage ? null : cageB, btn("A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => achievementsPage(), "", "a"), btn("Help", helpPage, "", "F1"),
     btn("Start a new career", newBoxerPage), btn("Delete my profile", deletePage), WINDOWS ? btn("Quit", () => host.call("quit", {})) : null
   ], cage ? cageB : fightB);
   say((note ? note + " " : "") + (goals ? goals + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym, M for Mixed Martial Arts.", true);

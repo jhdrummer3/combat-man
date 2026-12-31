@@ -444,16 +444,19 @@ class Win {
     const cage = this.S.sport === "mma", cageB = this.button("_M. Mixed Martial Arts: train, fight, and quick cage fights", () => this.mmaPage(), "Key M");
     if (cage) cageB.get_style_context().add_class("main");
     const hist = c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."];
-    const items = [this.label(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), cage ? cageB : null, fightB, cage ? null : cageB,
+    const items = [this.label(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), cage ? cageB : null, fightB,   // the numbers go 1 to 9, then 0, then the letters: keep them in that order
       this.button("_2. Gym: train (" + c.energy + " sessions left)", () => this.gymPage(), "Key 2"),
       this.button("_3. Rest a week", () => { const t = KO.rest(c); this.persist(); this.homePage(t); }, "Key 3"),
       this.button("_4. Shop: gear", () => this.shopPage(), "Key 4"),
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(MMA.profileLines(c), ["", "Fight history:"], hist)), "Key 5"),
       this.button("_6. Quick fight: an exhibition, off the record", () => this.beforeFight(() => this.quickPage()), "Key 6"),
-      this.button("_0. Learn to pick a man up and throw him: a short lesson with your trainer" + (c.throwTutorial ? "" : " (new!)"), () => this.startTutorial(() => this.homePage(), "throw"), "Key 0"),
-      this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
+      this.button("_7. Settings", () => this.settingsPage(), "Key 7"),
       this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
-      this.button("_A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => this.achievementsPage(), "Key A"), this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
+      this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
+      this.button("_0. Learn to pick a man up and throw him: a short lesson with your trainer" + (c.throwTutorial ? "" : " (new!)"), () => this.startTutorial(() => this.homePage(), "throw"), "Key 0"),
+      cage ? null : cageB,
+      this.button("_A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => this.achievementsPage(), "Key A"),
+      this.button("_Help", () => this.helpPage(), "F1"),
       this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Delete my profile", () => this.deletePage()), this.button("_Quit", () => this.quit())];
     this.page("home", c.name, items, cage ? cageB : fightB);
     this.say((note ? note + " " : "") + (goals ? goals + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym, M for Mixed Martial Arts.", true);
