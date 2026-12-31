@@ -145,15 +145,16 @@ const booth = (() => {
       try {
         if (usePiper() && !TEST) {
           if (queue[0]) synth(queue[0].text, queue[0].who).catch(() => {});
-          const buf = await wait(synth(item.text, item.who), 6000); if (my !== token) break;
+          const buf = await wait(synth(item.text, item.who), 6000); if (my !== token) return;
           if (buf && buf !== "late" && buf !== "failed") await wait(new Promise(res => { cur = playBuf(buf, Math.min(1, S.volume / 80), 0); if (!cur) return res(); cur.onended = res; }), lim);
           else await wait(system(item.text, item.who), lim);
         } else if (kind() === "reader") await wait(reader(item.text, item.who), lim);
         else await wait(system(item.text, item.who), lim);
       } catch (e) { console.log("announcer: " + e); }
+      if (my !== token) return;   // stopped while waiting: a newer line may be speaking now
       if (cur) { try { cur.stop(); } catch (e) { /* done */ } cur = null; }
     }
-    cur = null; playing = false;
+    if (my === token) { cur = null; playing = false; }
   }
   return {
     // Urgent lines (the referee's count, a knockdown) go first and cut off small talk; old small talk is dropped.
@@ -191,7 +192,9 @@ function choose(label, options, value, fn) { const id = "s" + Math.random().toSt
 function swatch(c) { const s = el("span", { cls: "swatch", "aria-hidden": "true" }); s.style.background = "rgb(" + c.map(x => Math.round(x * 255)).join(",") + ")"; return s; }
 
 // ---- Making your boxer ------------------------------------------------------------------------------------------
-function newBoxerPage() {
+const REPLACES = () => "Starting a new career replaces " + career.name + " and everything that boxer has won.";
+function newBoxerPage(note) {
+  note = typeof note === "string" ? note : "";
   const id = "nm", input = el("input", { id, type: "text", autocomplete: "off", maxlength: "30" }); input.value = career ? career.name : "";
   let stance = "orthodox";
   const make = btn("Start my career", () => {
@@ -200,43 +203,65 @@ function newBoxerPage() {
     homePage("Welcome to the fight game, " + name + ". Your first bout is on " + KO.CIRCUITS[0].name + ".");
   }, "main");
   input.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); make.click(); } });
-  page("newboxer", "Your boxer", [para("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."),
+  page("newboxer", "Your boxer", [note ? para(note) : null, para("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."), career ? para(REPLACES()) : null,
     el("div", { cls: "entry" }, [el("label", { for: id, text: "Your boxer's name" }), input]),
     choose("Stance", [["orthodox", "Orthodox: left hand forward"], ["southpaw", "Southpaw: right hand forward"]], stance, v => { stance = v; }),
     choose("How hard", Object.keys(KO.LEVELS).map(k => [k, KO.LEVELS[k].name]), S.level, v => { S.level = v; }),
     make, career ? btn("Back", homePage) : null], input, career ? homePage : null);
-  say("Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
+  say((note ? note + " " : "") + (career ? REPLACES() + " " : "") + "Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
 }
 
 // ---- Home: the career ---------------------------------------------------------------------------------------------
+function fightLabel(opp) { return KO.careerOver(career) ? "1. Defend your title against " + opp.name : "1. Fight " + opp.name; }
 function homePage(note) {
   stopAll();
   if (!career) { newBoxerPage(); return; }
-  const c = career, opp = KO.nextOpponent(c), ci = KO.CIRCUITS[c.circuit];
-  const next = KO.careerOver(c) ? "You are the world champion! Defend your title in a quick fight, or start a new career." : "Next fight: " + opp.name + ", " + opp.nick + ", a " + KO.STYLES[opp.style].name + ". " + ci.rounds + " rounds on " + ci.name + ".";
-  const fightB = KO.careerOver(c) ? null : btn("1. Fight " + opp.name, () => beforeFight(() => startFight(opp, false)), "main", "1");
+  const c = career, opp = KO.nextOpponent(c);
+  const goals = KO.goalNews(c), next = KO.nextText(c); if (goals) persist();
+  const fightB = btn(fightLabel(opp), () => beforeFight(() => startFight(opp, false)), "main", "1");
   page("home", c.name, [
-    para(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money"), para(next),
+    para(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money"), goals ? para(goals) : null, para(next),
     fightB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
     btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
     btn("6. Quick fight: an exhibition, nothing at stake", () => beforeFight(quickPage), "", "6"),
     btn("0. Dojo: Karate, Jiu-Jitsu and Mixed Martial Arts", () => dojoPage(), "", "0"),
-    btn("9. Challenges: special fights with a goal (" + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done)", () => beforeFight(challengesPage), "", "9"), btn("7. Settings", settingsPage, "", "7"),
+    btn("9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals done", () => beforeFight(challengesPage), "", "9"), btn("7. Settings", settingsPage, "", "7"),
     btn("8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => startTutorial(homePage), "", "8"), btn("Help", helpPage, "", "F1"),
-    btn("Start a new career", newBoxerPage), WINDOWS ? btn("Quit", () => host.call("quit", {})) : null
+    btn("Start a new career", newBoxerPage), btn("Delete my profile", deletePage), WINDOWS ? btn("Quit", () => host.call("quit", {})) : null
   ], fightB || $("main").querySelector("button"));
-  say((note ? note + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym.", true);
+  say((note ? note + " " : "") + (goals ? goals + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym.", true);
 }
 function listPage(title, lines, back) {
   const b = btn("Back", back || homePage);
   page("list", title, lines.map(l => l ? para(l) : el("p", { text: " " })).concat([b]), null, back || homePage);
   say(title + ". " + lines.slice(0, 2).join(" ") + " Use Tab or your screen reader to read on.", true);
 }
+// The challenges: first the career goals and the groups, then the special fights of one group.
 function challengesPage(note) {
   stopAll(); fight = null;
-  const c = career, items = KO.challengeLines(c).map(l => btn(l.label, () => startFight(KO.challengeOpponent(l.id), false, false, l.id)));
-  page("challenges", "Challenges", [para(KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. The first time you meet a goal, you earn money and a stat goes up by 2. They do not count on your record.", "money"), ...items, btn("Back", homePage)], items[0], homePage);
-  say((note ? note + " " : "") + "Challenges. " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. Choose one.", true);
+  const c = career, done = KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done, and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals.";
+  const goals = btn("Career goals: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights.", goalsPage);
+  const items = KO.groupLines(c).map(g => btn(g.label, () => groupPage(g.id)));
+  page("challenges", "Challenges", [para(done + " The first time you meet the goal of a special fight, you earn money and a stat goes up by 2. They do not count on your record.", "money"), goals, el("h2", { text: "Special fights" }), ...items, btn("Back", homePage)], goals, homePage);
+  say((typeof note === "string" ? note + " " : "") + "Challenges. " + done + " Choose the career goals or a group of special fights.", true);
+}
+function groupPage(id, played) {
+  stopAll(); fight = null;
+  const g = KO.GROUPS.find(x => x.id === id), lines = KO.challengeLines(career, id), items = lines.map(l => btn(l.label, () => startFight(KO.challengeOpponent(l.id), false, false, l.id)));
+  page("group", g.name, [para(g.about + " " + lines.length + " special fights.", "money"), ...items, btn("Back to the challenges", () => challengesPage())], items[Math.max(0, lines.findIndex(l => l.id === played))], () => challengesPage());
+  say(g.name + ". " + g.about + " Choose one of " + lines.length + ".", true);
+}
+function goalsPage() {
+  const g = KO.goalLines(career);
+  listPage("Career goals", [KO.goalsDone(career) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights, and pay as soon as you reach them.", "Still to do: " + g.open.length + "."].concat(g.open, ["", "Done: " + g.done.length + "."], g.done), () => challengesPage());
+}
+// Deleting the boxer: always asked first, with No as the first choice.
+function deletePage() {
+  const text = KO.deleteText(career), no = btn("No, keep my profile", () => homePage("Your profile is kept."), "main");
+  page("delete", "Delete my profile", [para(text), no, btn("Yes, delete my profile", () => {
+    const name = career.name; career = null; persist(); newBoxerPage("The profile of " + name + " is deleted.");
+  })], no, () => homePage("Your profile is kept."));
+  say(text + " Press Enter to keep it, or Tab to Yes, delete my profile.", true);
 }
 function quickPage() {
   const rng = KO.makeRng(Date.now() & 0x7fffffff);
@@ -327,7 +352,7 @@ function leaveFight() { const f = fight; stopAll(); fight = null; homePage(f && 
 function afterFight() {
   const f = fight; stopAll();
   const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
-  const next = btn(f.sparring ? "Back to the gym" : f.challenge ? "Back to the challenges" : "Home", f.sparring ? gymPage : f.challenge ? () => challengesPage() : homePage, "main");
+  const next = btn(f.sparring ? "Back to the gym" : f.challenge ? "Back to the challenges" : "Home", f.sparring ? gymPage : f.challenge ? () => groupPage(f.challenge.group, f.challenge.id) : homePage, "main");
   page("after", title, [para(f.summary), para("Money: $" + career.money + ". " + KO.record(career) + "."), next], next, homePage);
   fight = null;
 }
@@ -463,7 +488,7 @@ document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { ev.preventDefault(); if (backFn) backFn(); return; }
   if (/^(SELECT|INPUT)$/.test(document.activeElement && document.activeElement.tagName) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
   const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-  if (pageId === "home") { const map = { "1": () => career && !KO.careerOver(career) && beforeFight(() => startFight(KO.nextOpponent(career), false)), "2": gymPage, "4": shopPage, "6": () => beforeFight(quickPage), "7": settingsPage, "8": () => startTutorial(homePage), "9": () => beforeFight(challengesPage), "0": () => dojoPage() }; if (map[k]) { ev.preventDefault(); map[k](); } return; }
+  if (pageId === "home") { const map = { "1": () => beforeFight(() => startFight(KO.nextOpponent(career), false)), "2": gymPage, "4": shopPage, "6": () => beforeFight(quickPage), "7": settingsPage, "8": () => startTutorial(homePage), "9": () => beforeFight(challengesPage), "0": () => dojoPage() }; if (map[k]) { ev.preventDefault(); map[k](); } return; }
   if (pageId !== "fight" && pageId !== "drill" && pageId !== "tutorial" && pageId !== "dojo-session") return;
   if (ev.repeat) { ev.preventDefault(); return; }
   if (tut && k === "r") { ev.preventDefault(); key("repeat"); return; }
@@ -561,9 +586,14 @@ window.appSelfTest = async () => {
   }
   // A challenge: from its page, one short fight, then its result.
   challengesPage(); must(pageId === "challenges", "the challenges page"); await shot("k5-challenges");
+  const tap = re => { const b = [...document.querySelectorAll("main button")].find(x => re.test(x.textContent)); must(b, "button " + re); b.click(); };
+  must(document.querySelectorAll("main button").length === KO.GROUPS.length + 2, "career goals, every group, and Back");
+  tap(/^Career goals/); must(pageId === "list" && document.querySelectorAll("main p").length >= KO.GOALS.length, "the career goals"); await shot("k5-goals"); press("Escape"); must(pageId === "challenges", "back from the goals");
+  let listed = 0; for (const g of KO.GROUPS) { groupPage(g.id); listed += document.querySelectorAll("main button").length - 1; } must(listed === KO.CHALLENGES.length, "every special fight is in a group: " + listed); challengesPage();
+  tap(/^1\. First steps/); must(pageId === "group" && document.activeElement.textContent.indexOf("1. First knockout") === 0, "the first group, on its first fight"); await shot("k5-group");
   [...document.querySelectorAll("main button")].find(b => /^1\. First knockout/.test(b.textContent)).click(); const g = fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
   for (let i = 0; i < 6000 && fight === g && !g.over; i++) { if (g.phase !== "round" && g.phase !== "down") run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) key("space"); if (i % 5 === 0) key(["jab", "cross", "hook", "body"][i % 4]); await wait(10); }
-  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await wait(2700); must(pageId === "after", "after the challenge " + pageId);
+  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await wait(2700); must(pageId === "after", "after the challenge " + pageId); tap(/^Back to the challenges/); must(pageId === "group" && /First knockout/.test(document.activeElement.textContent), "back in the group, on the fight just played");
   // The Dojo: its tabs, and one lesson in each art played through the real key handler.
   homePage(); press("0"); must(pageId === "dojo" && document.querySelectorAll("[role=tab]").length === 3, "the Dojo and its three tabs"); await shot("k6-dojo");
   $("tab-karate").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); must(dojoTab === "jiujitsu" && document.activeElement === $("tab-jiujitsu"), "Right arrow moves to the Jiu-Jitsu tab");
@@ -593,8 +623,15 @@ window.appSelfTest = async () => {
       booth.stop(); run(DOJO.tick(s, 0.08, false)); await wait(4); }
     must(s.over && career.mma.history.length === 1 && /You (win|lose)|fight ends/.test(s.summary), "the cage fight counts: " + s.summary); for (let i = 0; i < 100 && pageId !== "dojo"; i++) { booth.stop(); await wait(100); } must(pageId === "dojo" && dojoTab === "mma", "back in the MMA tab"); }
   quickPage(); await settingsPage(); helpPage(); homePage();
-  must(localStorage.getItem(KEY), "saved");
-  return "OK " + KO.record(career);
+  must(localStorage.getItem(KEY), "saved"); const rec = KO.record(career);
+  // The world champion defends the title.
+  const belt = career.circuit; career.circuit = KO.CIRCUITS.length; homePage(); must(/^1\. Defend your title against /.test(document.activeElement.textContent), "a title defense"); press("1"); must(fight && fight.bonus && fight.rounds === 12, "the title fight starts, with a trainer's challenge"); leaveFight(); career.circuit = belt; homePage();
+  // Deleting the profile: No keeps it, Yes removes it and asks for a new boxer.
+  tap(/^Delete my profile/); must(pageId === "delete" && /^No/.test(document.activeElement.textContent), "it asks first, and No has the focus"); await shot("k9-delete");
+  document.activeElement.click(); must(pageId === "home" && career, "No keeps the profile"); tap(/^Delete my profile/); press("Escape"); must(pageId === "home" && career, "Escape keeps it");
+  const level = S.level; tap(/^Delete my profile/); tap(/^Yes, delete/); must(!career && pageId === "newboxer" && !JSON.parse(localStorage.getItem(KEY)).career, "Yes deletes it"); must(JSON.parse(localStorage.getItem(KEY)).settings.level === level, "the settings stay");
+  $("nm").value = "Second Kid"; tap(/^Start my career/); must(career.name === "Second Kid" && career.wins === 0 && !Object.keys(career.challenges).length && pageId === "home", "a fresh boxer");
+  return "OK " + rec;
 };
 
 applyLooks();

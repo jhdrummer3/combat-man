@@ -12,7 +12,7 @@ test("a new career has opponents for every circuit, harder as you go", () => {
   const avg = o => (o.power + o.speed + o.defense + o.chin) / 4;
   assert(avg(c.opponents[0]) < avg(c.opponents[c.opponents.length - 1]));
   assert.strictEqual(KO.nextOpponent(c), c.opponents[0]);
-  assert(KO.profile(c).length === 5);
+  assert(KO.profile(c).length === 6);
 });
 test("fights end the way boxing fights end, and good defense wins", () => {
   const out = { Rookie: [], Pro: [], Champion: [] };
@@ -177,7 +177,7 @@ test("arrows only: the gym drills and the tutorial", () => {
 });
 test("challenges: a goal met pays once, a goal missed pays nothing, and the record stays the same", () => {
   const c = KO.newCareer("Kid", "orthodox", 31), rec = KO.record(c);
-  assert.strictEqual(KO.CHALLENGES.length, 12); assert.strictEqual(KO.challengeLines(c).length, 12);
+  assert.strictEqual(KO.CHALLENGES.length, 60); assert.strictEqual(KO.challengeLines(c).length, 60);
   assert.strictEqual(KO.challengeOpponent("legend").name, KO.challengeOpponent("legend").name, "the same opponent each time");
   const win = id => { const f = KO.newFight(c, KO.challengeOpponent(id), { level: "Rookie", seed: 8, challenge: id }); KO.fightStart(f); f.phase = "down"; f.down = f.them; f.count = 9; f.countNext = 0; f.them.kdTotal = 9; f.them.s.chin = 0; KO.fightTick(f, 0.01, false); return f; };
   const money = c.money, power = c.power;
@@ -253,5 +253,83 @@ test("dodge with the arrow keys only: Left/Right slip, Down ducks or blocks a bo
     if (n % 20 === 0) KO.fightKey(g, ["jab", "cross", "hook", "body"][n % 4]);
   }
   assert(g.over && dodged > 5, "fight over, dodged " + dodged);
+});
+// ---- 1.7.0: many more challenges, career goals, trainer's challenges, title defenses, deleting a profile ----
+// A boxer who knows the goal: which punches to throw, how to defend.
+const PLAN={tenjabs:["jab"],jabmaster:["jab"],body:["body","jab"],righthand:["cross","jab"],hookcity:["hook","hook2"],uppercuts:["upper","jab"],onlyjabs:["jab"],downstairs:["body"],nojab:["cross","hook","hook2","body","upper"],peace:[],everything:["jab","cross","hook","upper","body"],mixitup:["jab","cross","hook","hook2","upper","body"],onetwothree:["jab","cross","jab"],fiveinrow:["jab","body"]};
+const COMBO={onetwothree:3,fiveinrow:5};
+function play(id,level,stat,skill,seed,roundLen){
+  const c=KO.newCareer("Kid","orthodox",seed); for(const k of ["power","speed","stamina","defense","chin","footwork"]) c[k]=stat;
+  const f=KO.newFight(c,KO.challengeOpponent(id),{level,seed,roundLen:roundLen||120,challenge:id}), r=KO.makeRng(seed+7); KO.fightStart(f);
+  let n=0,i=0,left=0,nextP=0; const plan=PLAN[id]||["jab","jab","cross","hook","hook2","body","upper"];
+  while(!f.over&&n++<400000){ KO.fightTick(f,0.05,false);
+    if(f.phase==="between"||f.phase==="prebell"||f.phase==="decision") f.wait=0;
+    if(f.phase==="down"&&f.down&&f.down.mine&&r()<0.5) KO.fightKey(f,"space");
+    if(f.phase!=="round") continue;
+    const a=f.attack;
+    if(a&&a.at-f.t<0.25&&!f.you.def&&!a.seen){ a.seen=1; if(r()<skill){ const k=a.kind; let act=k==="jab"||k==="cross"?(r()<0.5?"slipL":"slipR"):k==="upper"?"lean":k==="body"?(id==="handsdown"?"slipL":"blockOn"):"duck"; if(id==="wall"&&f.stats.blocks<8)act="blockOn"; if(id==="decision"&&f.them.hp<40)act=act;
+      KO.fightKey(f,act); if(act==="blockOn"){KO.fightTick(f,0.3,false);KO.fightKey(f,"blockOff");} } continue; }
+    if(!plan.length||(a&&!COMBO[id])) continue;
+    const counter=f.t<f.you.counterUntil;
+    if(f.distance>0&&f.L.distance&&r()<0.3){KO.fightKey(f,"forward");continue;}
+    if(id==='decision'&&f.them.hp<18) continue; if(left>0||counter||f.t>nextP){ if(f.you.stam<(id==="fresh"&&f.roundLen-f.clock<40?70:25)&&!counter&&!left) continue; if(COMBO[id]&&!left) left=COMBO[id]; const before=f.you.thrown; KO.fightKey(f,id==="bodystop"&&f.them.hp<25?"body":plan[i%plan.length]); if(f.you.thrown>before){i++; if(left)left--; nextP=f.t+0.35+r()*0.5;} } }
+  return f; }
+test("60 special fights in ten groups, the first twelve with the opponents they always had", () => {
+  assert.strictEqual(new Set(KO.CHALLENGES.map(x => x.id)).size, 60); assert.strictEqual(new Set(KO.CHALLENGES.map(x => x.name)).size, 60);
+  const ids = []; for (const g of KO.GROUPS) { const l = KO.challengeLines(KO.newCareer("Kid", "orthodox", 1), g.id); assert(l.length >= 5, g.id); l.forEach(x => ids.push(x.id)); }
+  assert.deepStrictEqual(ids.slice().sort(), KO.CHALLENGES.map(x => x.id).sort(), "every one is in exactly one group");
+  assert.strictEqual(KO.CHALLENGES.slice(0, 12).map(x => x.id + ":" + KO.challengeOpponent(x.id).name).join(), "firstko:Gio Torres,makemiss:Felix Novak,jabmaster:Hector Brooks,counter:Zeke Novak,body:Hector Lowe,untouchable:Marcus Santos,southpaw:Jamal Okoro,speed:Nate Duran,comeback:Emilio Moreno,chin:Tyrone Santos,storm:Sal Flynn,legend:Andre Reyes");
+  for (const x of KO.CHALLENGES) { assert(x.name && /[.]$/.test(x.about) && x.money > 0 && x.rounds > 0, x.id); const f = KO.newFight(KO.newCareer("Kid", "orthodox", 1), KO.challengeOpponent(x.id), { challenge: x.id }); assert(typeof x.goal(f) === "boolean" && /[.]$/.test(x.left(f)), x.id + " tells how far you are"); assert(!f.bonus, "no trainer's challenge on top"); }
+});
+test("every special fight can be won, on every level, by a good player with some training", () => {
+  const hard = [];
+  for (const ch of KO.CHALLENGES) for (const [lv, base] of [["Rookie", 0], ["Pro", 5], ["Champion", 15]]) {
+    const stat = (ch.opp.lvl >= 55 ? 70 : ch.opp.lvl > 40 ? 54 : 44) + base; let met = 0, tries = 0;
+    while (!met && tries < 40) { tries++; if (ch.goal(play(ch.id, lv, stat, 0.9 + 0.09 * (tries > 10), 500 + tries * 13))) met = 1; }
+    if (!met) hard.push(ch.id + " on " + lv);
+  }
+  assert.deepStrictEqual(hard, []);
+});
+const knockOut = f => { KO.fightStart(f); f.phase = "down"; f.down = f.them; f.count = 9; f.countNext = 0; f.them.kdTotal = 9; f.them.s.chin = 0; KO.fightTick(f, 0.01, false); assert(f.over && f.result === "you"); return f; };
+test("career goals count by themselves and pay once", () => {
+  const c = KO.newCareer("Kid", "orthodox", 77); assert.strictEqual(KO.goalNews(c), "", "nothing at the start"); assert(KO.GOALS.length >= 50); assert.strictEqual(new Set(KO.GOALS.map(g => g.id)).size, KO.GOALS.length); assert.strictEqual(new Set(KO.GOALS.map(g => g.name)).size, KO.GOALS.length);
+  const f = knockOut(KO.newFight(c, KO.nextOpponent(c), { level: "Rookie", seed: 5 }));
+  assert(c.goals.wins1 && c.goals.kos1 && c.goals.roundone1, "first win, first knockout, in round one"); assert(/career goals reached/.test(f.summary), f.summary);
+  const money = c.money; assert.strictEqual(KO.goalNews(c), ""); assert.strictEqual(c.money, money, "paid once");
+  const l = KO.goalLines(c); assert.strictEqual(l.open.length + l.done.length, KO.GOALS.length); assert.strictEqual(l.done.length, KO.goalsDone(c));
+  // Every goal can be reached.
+  c.wins = 99; c.kos = 99; c.defenses = 99; c.bonusMet = 99; c.belts = ["a", "b", "c", "d"]; ["power", "speed", "stamina", "defense", "chin", "footwork"].forEach(k => { c[k] = 95; }); KO.CHALLENGES.forEach(x => { c.challenges[x.id] = true; });
+  for (let i = 0; i < 12; i++) c.history.push({ opp: "x", result: "you", how: "KO", round: 1 }); for (let i = 0; i < 4; i++) c.history.push({ opp: "x", result: "you", how: "split decision", round: 4 });
+  ["landed", "jab", "cross", "hooks", "upper", "body", "counters", "misses", "blocks", "downs", "upright", "offfloor"].forEach(k => { c.totals[k] = 5000; });
+  KO.goalNews(c); assert.strictEqual(KO.goalLines(c).open.join("; "), ""); assert(c.power <= 99);
+});
+test("a career fight counts its punches; quick fights, sparring and special fights do not", () => {
+  const c = KO.newCareer("Kid", "orthodox", 78), f = KO.newFight(c, KO.nextOpponent(c), { level: "Rookie", seed: 6 }); KO.fightStart(f); f.phase = "round"; f.t = 1; f.nextAttack = 1e9;
+  for (let i = 0; i < 80; i++) { f.t += 0.5; f.you.busyUntil = 0; f.you.stam = 100; f.them.hp = 100; KO.fightKey(f, ["jab", "cross", "body"][i % 3]); }
+  const jabs = f.stats.landed.jab, all = f.you.landed; assert(jabs > 0 && f.stats.combos > 0 && f.stats.bestRun === all, "combinations and runs are counted");
+  knockOut(f); assert.strictEqual(c.totals.jab, jabs); assert.strictEqual(c.totals.landed, all);
+  const q = KO.newFight(c, KO.newOpponent(KO.makeRng(1), 30, {}), { rounds: 4 }); q.quick = true; assert(!q.bonus); q.you.landed = 50; knockOut(q); assert.strictEqual(c.totals.landed, all);
+});
+test("the trainer's challenge: told before the fight, paid when met, another one next time", () => {
+  const c = KO.newCareer("Kid", "orthodox", 0); c.seed = 0; const t = KO.trainerGoal(c); assert.strictEqual(t.id, "jabs"); assert(KO.nextText(c).includes(t.about));
+  const f = KO.newFight(c, KO.nextOpponent(c), { level: "Rookie", seed: 6 }); assert(KO.fightStart(f).some(e => /My challenge for you/.test(e.say || ""))); f.phase = "round"; assert(/trainer's challenge: Jabs landed: 0 of 10/.test(KO.fightStatus(f)));
+  f.stats.landed.jab = 10; knockOut(f); assert(f.bonusMet && c.bonusMet === 1 && /\$38 extra!/.test(f.summary), f.summary); assert.notStrictEqual(KO.trainerGoal(c).id, "jabs");
+  const g = KO.newFight(c, KO.nextOpponent(c), { level: "Rookie", seed: 6 }); knockOut(g); assert(!g.bonusMet && c.bonusMet === 1 && /was not met this time/.test(g.summary));
+  assert.strictEqual(new Set(Array.from({ length: 13 }, (_, i) => KO.trainerGoal({ seed: 4, circuit: 0, history: Array(i) }).id)).size, 13, "all thirteen take turns");
+});
+test("after the world title, the champion defends it again and again", () => {
+  const c = KO.newCareer("Kid", "orthodox", 80); let n = 0;
+  while (!KO.careerOver(c)) { knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 3 })); assert(++n < 30); }
+  assert.strictEqual(n, 11); assert.strictEqual(c.belts.length, 4);
+  const o = KO.nextOpponent(c); assert(o && KO.nextOpponent(c) === o, "the same challenger until the fight"); assert(/world champion/.test(KO.nextText(c)));
+  const f = KO.newFight(c, o, { seed: 4 }); assert.strictEqual(f.rounds, 12); knockOut(f); assert.strictEqual(c.defenses, 1); assert.strictEqual(c.belts.length, 4, "no second belt"); assert(/keep your world title/.test(f.summary)); assert.notStrictEqual(KO.nextOpponent(c).name, o.name);
+  const back = KO.fixCareer(JSON.parse(JSON.stringify(c))); const again = KO.newFight(back, KO.nextOpponent(back), { seed: 9 }); assert(again.bonus, "still a career fight after saving and loading");
+  for (let i = 0; i < 12; i++) knockOut(KO.newFight(back, KO.nextOpponent(back), { seed: 5 })); assert(back.defenses === 13 && back.goals.defenses10);
+});
+test("old saves and damaged saves are mended, and an old champion goes on", () => {
+  const c = JSON.parse(JSON.stringify(KO.newCareer("Old", "orthodox", 3))); for (const k of ["goals", "totals", "defenses", "bonusMet"]) delete c[k]; c.circuit = 4; c.wins = 11; c.kos = 3; c.belts = ["a", "b", "c", "d"]; c.challenges = { firstko: true };
+  const d = KO.fixCareer(c); assert(d && KO.nextOpponent(d) && /new|Title|title/.test(KO.nextText(d))); assert(/career goals reached/.test(KO.goalNews(d)), "an old career gets its goals"); assert(d.goals.wins10 && d.goals.belts4 && d.challenges.firstko);
+  for (const k of ["gear", "history", "belts", "drills", "challenges", "goals", "totals"]) { const x = Object.assign(JSON.parse(JSON.stringify(d)), { [k]: null }); assert(KO.profile(KO.fixCareer(x)).length === 6, k); KO.goalNews(x); }
+  assert.strictEqual(KO.fixCareer({ opponents: null, power: 1 }), null); assert(/cannot be undone/.test(KO.deleteText(d)) && /Old/.test(KO.deleteText(d)));
 });
 console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

@@ -319,7 +319,7 @@ class Booth {
           if (this.queue[0]) this.synth(this.queue[0].text, this.queue[0].who).catch(() => {});
           // A line not made yet (the first time, or while a voice downloads) is said by the computer voice instead of keeping the fight waiting.
           const path = await this.wait(this.synth(item.text, item.who), 6000);
-          if (my !== this.token) break;
+          if (my !== this.token) return;
           if (typeof path === "string" && path !== "late" && path !== "failed") {
             await this.wait(new Promise(res => { if (!this.win.sounds.ok) { res(); return; } this.cur = this.win.sounds.start(path, Math.min(1.2, this.win.S.volume / 75), res); if (!this.cur) res(); }), this.limit(item.text, rate) + 4000);
             said = true;
@@ -327,10 +327,11 @@ class Booth {
         } else if (kind === "reader") { await this.wait(this.win.speaker.reader(item.text, rate), this.limit(item.text, rate) + 4000); said = true; }
         if (!said && my === this.token) await this.wait(this.win.speaker.read(item.text, rate), this.limit(item.text, rate) + 4000);
       } catch (e) { log("announcer: " + e); }
+      if (my !== this.token) return;   // stopped while waiting: a newer line may be speaking now
       if (this.cur) { const c = this.cur; this.cur = null; this.win.sounds.halt(c); }
       this.spoken++;
     }
-    this.cur = null; this.playing = false;
+    if (my === this.token) { this.cur = null; this.playing = false; }
   }
   // "piper": the AI voices. "reader": your screen reader says the calls. "system": the computer's voice.
   voiceKind() { const k = this.win.S.voiceKind; if (SILENT) return "system"; return k === "reader" ? "reader" : k === "system" || !this.piper ? "system" : "piper"; }
@@ -403,7 +404,7 @@ class Win {
     const size = this.S.large ? 24 : 17;
     const colors = this.S.contrast
       ? "window, scrolledwindow, viewport, box, label { background: #000; color: #fff; } button, combobox button, entry { background: #000; color: #ffde00; border: 3px solid #ffde00; } button:focus { background: #ffde00; color: #000; } button label { background: transparent; color: inherit; }"
-      : "window, viewport { background: #f7f2f2; color: #221315; } button { background: #fff; border: 2px solid #9b1c1c; border-radius: 12px; } button:focus { background: #fbe9e9; outline: 4px solid #1d4ed8; } .status { background: #f3dede; } .main { background: #9b1c1c; } .main label { color: #fff; }";
+      : "window, viewport { background: #f7f2f2; color: #221315; } button { background: #fff; border: 2px solid #9b1c1c; border-radius: 12px; } button:focus { background: #fbe9e9; outline: 4px solid #1d4ed8; } .status { background: #f3dede; } .main { background: #9b1c1c; } .main label { color: #fff; } .main:focus label { color: #221315; }";
     this.css.load_from_data(`* { font-size: ${size}px; } .title { font-size: ${size + 10}px; font-weight: bold; } .title2 { font-size: ${size + 4}px; font-weight: bold; } .money { font-size: ${size + 3}px; font-weight: bold; } button { padding: 8px; } ${colors}`);
   }
   check(label, on, fn) { const c = Gtk.CheckButton.new_with_mnemonic(label); c.set_active(!!on); this.name(c, label.replace(/_/g, "")); c.connect("toggled", () => { fn(c.get_active()); this.persist(); }); return c; }
@@ -416,53 +417,77 @@ class Win {
     box.pack_start(l, false, false, 0); box.pack_start(combo, false, false, 0); return box;
   }
   // ---- Making your boxer
-  newBoxerPage() {
+  newBoxerPage(note) {
+    const replaces = this.career ? "Starting a new career replaces " + this.career.name + " and everything that boxer has won." : "";
     const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 }), e = new Gtk.Entry({ text: this.career ? this.career.name : "", max_length: 30 }), l = Gtk.Label.new_with_mnemonic("Your boxer's _name:");
     l.set_xalign(0); l.set_mnemonic_widget(e); this.name(e, "Your boxer's name"); box.pack_start(l, false, false, 0); box.pack_start(e, false, false, 0);
     let stance = "orthodox";
     const make = this.button("_Start my career", () => { const n = e.get_text().trim() || "Kid Sona"; this.career = KO.newCareer(n, stance, (Date.now() & 0x7fffffff) || 1); this.persist(); this.sounds.play("bell"); this.homePage("Welcome to the fight game, " + n + ". Your first bout is on " + KO.CIRCUITS[0].name + "."); });
     make.get_style_context().add_class("main"); e.connect("activate", () => make.clicked());
     this.makeButton = make; this.nameEntry = e;
-    this.page("newboxer", "Your boxer", [this.label("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."), box,
+    this.page("newboxer", "Your boxer", [note ? this.label(note, "", true) : null, this.label("Welcome to Combat Man! Make your boxer. You start on the amateur circuit and fight your way to a world title."), replaces ? this.label(replaces, "", true) : null, box,
       this.choose("S_tance:", [["orthodox", "Orthodox: left hand forward"], ["southpaw", "Southpaw: right hand forward"]], stance, v => { stance = v; }),
       this.choose("_How hard:", Object.keys(KO.LEVELS).map(k => [k, KO.LEVELS[k].name]), this.S.level, v => { this.S.level = v; }),
       make, this.career ? this.button("_Back", () => this.homePage()) : null], e, this.career ? () => this.homePage() : null);
-    this.say("Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
+    this.say((note ? note + " " : "") + (replaces ? replaces + " " : "") + "Welcome to Combat Man! Type your boxer's name, choose a stance and how hard, then Start my career.", true);
   }
   // ---- Home
   homePage(note) {
     this.stopAll();
     if (!this.career) { this.newBoxerPage(); return; }
-    const c = this.career, opp = KO.nextOpponent(c), ci = KO.CIRCUITS[c.circuit];
-    const next = KO.careerOver(c) ? "You are the world champion! Defend your title in a quick fight, or start a new career." : "Next fight: " + opp.name + ", " + opp.nick + ", a " + KO.STYLES[opp.style].name + ". " + ci.rounds + " rounds on " + ci.name + ".";
-    const fightB = KO.careerOver(c) ? null : this.button("_1. Fight " + opp.name, () => this.beforeFight(() => this.startFight(opp, false)), "Key 1");
-    if (fightB) fightB.get_style_context().add_class("main");
+    const c = this.career, opp = KO.nextOpponent(c);
+    const goals = KO.goalNews(c), next = KO.nextText(c); if (goals) this.persist();
+    const fightB = this.button((KO.careerOver(c) ? "_1. Defend your title against " : "_1. Fight ") + opp.name, () => this.beforeFight(() => this.startFight(opp, false)), "Key 1");
+    fightB.get_style_context().add_class("main");
     const hist = c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."];
-    const items = [this.label(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money", true), this.label(next, "", true), fightB,
+    const items = [this.label(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), fightB,
       this.button("_2. Gym: train (" + c.energy + " sessions left)", () => this.gymPage(), "Key 2"),
       this.button("_3. Rest a week", () => { const t = KO.rest(c); this.persist(); this.homePage(t); }, "Key 3"),
       this.button("_4. Shop: gear", () => this.shopPage(), "Key 4"),
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], hist)), "Key 5"),
       this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.beforeFight(() => this.quickPage()), "Key 6"),
       this.button("_0. Dojo: Karate, Jiu-Jitsu and Mixed Martial Arts", () => this.dojoPage(), "Key 0"),
-      this.button("_9. Challenges: special fights with a goal (" + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done)", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
+      this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
       this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
       this.button("_7. Settings", () => this.settingsPage(), "Key 7"), this.button("_Help", () => this.helpPage(), "F1"),
-      this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Quit", () => this.quit())];
-    this.page("home", c.name, items, fightB || items[3]);
-    this.say((note ? note + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym.", true);
+      this.button("Start a _new career", () => this.newBoxerPage()), this.button("_Delete my profile", () => this.deletePage()), this.button("_Quit", () => this.quit())];
+    this.page("home", c.name, items, fightB);
+    this.say((note ? note + " " : "") + (goals ? goals + " " : "") + c.name + ". " + KO.record(c) + ". " + next + " Press 1 to fight, 2 for the gym.", true);
   }
   listPage(title, lines, back) {
     const b = this.button("_Back", back || (() => this.homePage()));
     this.page("list", title, lines.map(l => this.label(l || " ", "", !!l)).concat([b]), b, back || (() => this.homePage()));
     this.say(title + ". " + lines.slice(0, 2).join(" ") + " Press Shift Tab to read on.", true);
   }
+  // The challenges: first the career goals and the groups, then the special fights of one group.
   challengesPage(note) {
     this.stopAll(); this.fight = null;
-    const c = this.career, items = KO.challengeLines(c).map(l => this.button(l.label, () => this.startFight(KO.challengeOpponent(l.id), false, false, l.id)));
+    const c = this.career, done = KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done, and " + KO.goalsDone(c) + " of " + KO.GOALS.length + " career goals.";
+    const goals = this.button("Career _goals: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights.", () => this.goalsPage());
+    const items = [goals].concat(KO.groupLines(c).map(g => this.button(g.label, () => this.groupPage(g.id))));
     this.challengeButtons = items;
-    this.page("challenges", "Challenges", [this.label(KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. The first time you meet a goal, you earn money and a stat goes up by 2. They do not count on your record.", "money", true)].concat(items, [this.button("_Back", () => this.homePage())]), items[0], () => this.homePage());
-    this.say((note ? note + " " : "") + "Challenges. " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " done. Choose one.", true);
+    this.page("challenges", "Challenges", [this.label(done + " The first time you meet the goal of a special fight, you earn money and a stat goes up by 2. They do not count on your record.", "money", true)].concat(items, [this.button("_Back", () => this.homePage())]), goals, () => this.homePage());
+    this.say((note ? note + " " : "") + "Challenges. " + done + " Choose the career goals or a group of special fights.", true);
+  }
+  groupPage(id, played) {
+    this.stopAll(); this.fight = null;
+    const g = KO.GROUPS.find(x => x.id === id), lines = KO.challengeLines(this.career, id), items = lines.map(l => this.button(l.label, () => this.startFight(KO.challengeOpponent(l.id), false, false, l.id)));
+    this.groupButtons = items;
+    this.page("group", g.name, [this.label(g.about + " " + lines.length + " special fights.", "money", true)].concat(items, [this.button("_Back to the challenges", () => this.challengesPage())]), items[Math.max(0, lines.findIndex(l => l.id === played))], () => this.challengesPage());
+    this.say(g.name + ". " + g.about + " Choose one of " + lines.length + ".", true);
+  }
+  goalsPage() {
+    const g = KO.goalLines(this.career);
+    this.listPage("Career goals", [KO.goalsDone(this.career) + " of " + KO.GOALS.length + " done. They count by themselves in your career fights, and pay as soon as you reach them.", "Still to do: " + g.open.length + "."].concat(g.open, ["", "Done: " + g.done.length + "."], g.done), () => this.challengesPage());
+  }
+  // Deleting the boxer: always asked first, with No as the first choice.
+  deletePage() {
+    const text = KO.deleteText(this.career), keep = () => this.homePage("Your profile is kept."), no = this.button("_No, keep my profile", keep);
+    no.get_style_context().add_class("main");
+    const yes = this.button("_Yes, delete my profile", () => { const name = this.career.name; this.career = null; this.persist(); this.newBoxerPage("The profile of " + name + " is deleted."); });
+    this.deleteButtons = [no, yes];
+    this.page("delete", "Delete my profile", [this.label(text, "", true), no, yes], no, keep);
+    this.say(text + " Press Enter to keep it, or Tab to Yes, delete my profile.", true);
   }
   quickPage() {
     const rng = KO.makeRng(Date.now() & 0x7fffffff);
@@ -476,7 +501,7 @@ class Win {
     this.name(da, "The picture. Everything on it is also spoken.");
     da.connect("draw", (_w, cr) => { if (this.S.pictures) drawFn(cairoPen(cr), da.get_allocated_width(), da.get_allocated_height()); cr.$dispose(); return false; });
     const flow = new Gtk.FlowBox({ selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 2, homogeneous: true });
-    this.liveButtons = buttonsFor().map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); return b; });
+    this.liveButtons = buttonsFor().map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); b.get_parent().set_can_focus(false); return b; });
     this.liveButtonsFor = buttonsFor;
     this.page(id, title, [this.S.pictures ? da : null, flow, extra], this.liveButtons[0], back);
     this.area = da;
@@ -566,7 +591,7 @@ class Win {
     const x = KO.newTutorial(this.career, this.dodging()); x.after = after; this.tut = x;
     const flow = new Gtk.FlowBox({ selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 2, homogeneous: true });
     this.liveButtonsFor = () => KO.tutorialButtons(x);
-    this.liveButtons = KO.tutorialButtons(x).map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); return b; });
+    this.liveButtons = KO.tutorialButtons(x).map((def, i) => { const b = new Gtk.Button({ label: def.label }); b.get_child().set_line_wrap(true); b.connect("clicked", () => this.act(i)); this.name(b, def.label); flow.add(b); b.get_parent().set_can_focus(false); return b; });
     const leave = () => { this.stopAll(); this.tut = null; this.homePage(); };
     this.page("tutorial", "Tutorial with your trainer", [this.label("Listen to your trainer and press the key they ask for. R repeats. Escape leaves the tutorial.", "", true), flow, this.button("_Leave the tutorial (Escape)", leave)], this.liveButtons[0], leave);
     this.area = null;
@@ -605,7 +630,7 @@ class Win {
   afterFight() {
     const f = this.fight; this.stopAll(); this.fight = null;
     const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
-    const next = this.button(f.sparring ? "_Back to the gym" : f.challenge ? "_Back to the challenges" : "_Home", () => f.sparring ? this.gymPage() : f.challenge ? this.challengesPage() : this.homePage());
+    const next = this.button(f.sparring ? "_Back to the gym" : f.challenge ? "_Back to the challenges" : "_Home", () => f.sparring ? this.gymPage() : f.challenge ? this.groupPage(f.challenge.group, f.challenge.id) : this.homePage());
     next.get_style_context().add_class("main");
     this.page("after", title, [this.label(f.summary, "", true), this.label("Money: $" + this.career.money + ". " + KO.record(this.career) + ".", "money", true), next], next, () => this.homePage());
   }
@@ -670,7 +695,7 @@ class Win {
     if (ev.get_state()[1] & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK)) return false;
     const k = name.length === 1 ? name.toLowerCase() : name;
     if (this.pageId === "home" && this.career) {
-      const c = this.career, map = { "1": () => !KO.careerOver(c) && this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()), "9": () => this.beforeFight(() => this.challengesPage()), "0": () => this.dojoPage() };
+      const c = this.career, map = { "1": () => this.beforeFight(() => this.startFight(KO.nextOpponent(c), false)), "2": () => this.gymPage(), "4": () => this.shopPage(), "6": () => this.beforeFight(() => this.quickPage()), "7": () => this.settingsPage(), "8": () => this.startTutorial(() => this.homePage()), "9": () => this.beforeFight(() => this.challengesPage()), "0": () => this.dojoPage() };
       if (map[k]) { map[k](); return true; } return false;
     }
     if (!live) return false;
@@ -732,10 +757,13 @@ async function selfTest(w) {
   await pause(1700); must(w.pageId === "gym", "back at the gym");
   w.career.money += 1000; w.shopPage(); w.shopButtons[0].clicked(); must(w.career.gear.indexOf("gloves") >= 0, "gloves");
   // A challenge: from its page, one short fight, then its result and the way back to the challenges.
-  w.challengesPage(); must(w.pageId === "challenges" && w.challengeButtons.length === KO.CHALLENGES.length, "the challenges page"); await shot("l5-challenges");
-  w.challengeButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
+  w.challengesPage(); must(w.pageId === "challenges" && w.challengeButtons.length === KO.GROUPS.length + 1, "the challenges page"); await shot("l5-challenges");
+  w.challengeButtons[0].clicked(); must(w.pageId === "list", "the career goals"); await shot("l5-goals"); w.back(); must(w.pageId === "challenges", "back from the goals");
+  let listed = 0; for (const x of KO.GROUPS) { w.groupPage(x.id); listed += w.groupButtons.length; } must(listed === KO.CHALLENGES.length, "every special fight is in a group: " + listed); w.challengesPage();
+  w.challengeButtons[1].clicked(); must(w.pageId === "group" && w.win.get_focus() === w.groupButtons[0], "the first group, on its first fight"); await shot("l5-group");
+  w.groupButtons[0].clicked(); const g = w.fight; must(g && g.challenge && g.challenge.id === "firstko", "a challenge fight"); g.roundLen = 10;
   for (let i = 0; i < 6000 && !g.over; i++) { w.booth.stop(); if (g.phase !== "round" && g.phase !== "down") w.run(KO.fightTick(g, 0.5, false)); if (g.phase === "down" && g.down && g.down.mine) w.key("space"); if (i % 5 === 0) w.key(["jab", "cross", "hook", "body"][i % 4]); await pause(10); }
-  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId);
+  must(g.over && /Challenge/.test(g.summary), "the challenge result"); await pause(2700); must(w.pageId === "after", "after the challenge " + w.pageId); w.win.get_focus().clicked(); must(w.pageId === "group" && w.win.get_focus() === w.groupButtons[0], "back in the group, on the fight just played");
   // Dodge with the arrow keys only, through the real key handler: Shift and Space do nothing in a round.
   const press = name => { w.held = null; const kv = Gdk.keyval_from_name(name); return w.onKey({ get_keyval: () => [true, kv], get_state: () => [true, 0] }, true); };
   w.S.dodgeArrows = true; w.startFight(KO.nextOpponent(w.career), false); const h = w.fight; h.roundLen = 10; h.rounds = 2;
@@ -783,7 +811,15 @@ async function selfTest(w) {
   for (const n of SK.RECORDED) must(w.sounds.path(n).indexOf("/www/sounds/") >= 0 && w.sounds.has(n), "the recording " + n);
   w.quickPage(); w.settingsPage(); w.helpPage(); w.homePage();
   must(GLib.file_test(SAVE, GLib.FileTest.EXISTS), "saved");
-  print("SELFTEST OK " + KO.record(w.career));
+  const rec = KO.record(w.career), belt = w.career.circuit;
+  // The world champion defends the title.
+  w.career.circuit = KO.CIRCUITS.length; w.homePage(); must(/Defend your title against /.test(w.win.get_focus().get_label()), "a title defense"); w.held = null; press("1"); must(w.fight && w.fight.bonus && w.fight.rounds === 12, "the title fight starts, with a trainer's challenge"); w.leaveFight(); w.career.circuit = belt;
+  // Deleting the profile: No keeps it, Yes removes it and asks for a new boxer.
+  w.homePage(); w.deletePage(); must(w.win.get_focus() === w.deleteButtons[0], "it asks first, and No has the focus"); await shot("l9-delete");
+  w.deleteButtons[0].clicked(); must(w.pageId === "home" && w.career, "No keeps the profile"); w.deletePage(); press("Escape"); must(w.pageId === "home" && w.career, "Escape keeps it");
+  const level = w.S.level; w.deletePage(); w.deleteButtons[1].clicked(); must(!w.career && w.pageId === "newboxer" && !loadSave().career, "Yes deletes it"); must(loadSave().settings.level === level, "the settings stay");
+  w.nameEntry.set_text("Second Kid"); w.makeButton.clicked(); must(w.career.name === "Second Kid" && w.career.wins === 0 && !Object.keys(w.career.challenges).length && w.pageId === "home", "a fresh boxer");
+  print("SELFTEST OK " + rec);
   w.quit();
 }
 // A long test (BP_SOAK=seconds): fights at real speed with the real announcers, a simple boxer at the

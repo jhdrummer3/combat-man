@@ -91,24 +91,43 @@ Jiu-Jitsu. Opponents get tougher as your belt goes up.
 
 ## Challenges
 
-Key 9 on the home screen: twelve special fights, each with a goal. The first time you meet a
-goal you earn money and one of your stats goes up by 2. They do not count on your record,
-and you can try each one again and again. S in the fight tells how far you are.
+There are three kinds, and more than a hundred in all.
 
-1. First knockout: knock out an easy opponent.
-2. Make him miss 12 punches, and still be standing at the end.
-3. Jab master: land 20 jabs.
-4. Counter king: land 6 counters against a counter-puncher.
-5. Body snatcher: land 12 body shots.
-6. Untouchable: win a one-round fight, hit cleanly no more than 12 times.
-7. Southpaw puzzle: beat a left-handed boxer.
-8. First-round knockout, in one three-minute round.
-9. Comeback: start already hurt, and win.
-10. Iron chin: beat a huge puncher without going down.
-11. Survive the storm: be standing at the final bell against a world-class swarmer.
-12. The legend: beat a world champion at his best.
+**Special fights and career goals** are behind key 9 on the home screen. There are 60 special
+fights in ten groups, each with a goal. The first time you meet a goal you earn money and one of
+your stats goes up by 2. They do not count on your record, and you can try each one again and
+again. S in the fight tells how far you are. The groups:
 
-The first ones suit a new boxer on Rookie. The last ones need a boxer trained in the gym.
+1. First steps: easy fights to begin with, like your first knockout, or landing 10 jabs.
+2. Defense: slip, duck, block, and be a ghost.
+3. Punch school: one kind of punch at a time.
+4. Combinations: three and five punches in a row, busy hands, and careful aim.
+5. Knockout artist: in one minute, with a body shot, or with a counter.
+6. Against the odds: already hurt, out of breath, sore hands, or behind on the cards.
+7. Every style: brawlers, out-boxers, counter-punchers, swarmers and left-handers.
+8. Special rules: only jabs, only body shots, no blocking, or no punches at all.
+9. Go the distance: up to twelve rounds.
+10. World class: the best boxers there are, up to the legend.
+
+The first groups suit a new boxer on Rookie. The last ones need a boxer trained in the gym.
+
+There are 58 career goals. They count by themselves in your career fights: wins, knockouts, belts,
+wins in a row, punches landed of every kind, punches slipped, and more. Each pays money and
+raises a stat by 1. Punches are counted from version 1.7.0 on; wins, knockouts and belts from
+before count too.
+
+**Your trainer's challenge** comes with every career fight: a small goal, like landing 10 jabs or
+staying on your feet. The home screen tells you which. Meet it, and you earn a quarter of the
+purse extra, win or lose.
+
+**Title defenses:** the career no longer ends with the world title. New challengers keep coming,
+each a little stronger, and you defend your belt as many times as you like.
+
+## Delete your profile
+
+Delete my profile, near the end of the home screen, removes your boxer: the record, money, gear,
+belts, challenges and goals, and the Dojo and cage progress. It asks first, and No is the first
+choice. Your settings stay. Then you make a new boxer. There is one profile at a time.
 
 ## Fight with just the arrow keys
 
@@ -172,6 +191,7 @@ players see the ring, both boxers, health and stamina bars, and the round clock.
 - `www/sounds.js`: every sound (`node tests/sound_check.js [folder]`). `www/draw.js`: the pictures.
 - `www/app.js`: the Windows and Android screens. `linux/main.js`: the Linux game (GTK 3, GJS).
 
+Developers: Carol and Josh (jhdrummer3).
 Copyright (C) 2026 Carol and Josh (jhdrummer3). GNU Affero General Public License, version
 3 or later. All boxers, pictures, sounds and music are original. Piper voices are from the
 Piper project.
