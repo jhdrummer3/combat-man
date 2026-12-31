@@ -15,7 +15,7 @@ stdenv.mkDerivation {
     runHook preInstall
     d=$out/share/combat-man
     mkdir -p $d/www $d/linux $out/bin
-    cp www/boxing.js www/sounds.js www/draw.js www/dojo.js www/mma.js $d/www/
+    cp www/boxing.js www/sounds.js www/draw.js www/lessons.js www/mma.js $d/www/
     cp -r www/sounds $d/www/
     cp linux/main.js linux/makesounds.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/combat-man <<SH
