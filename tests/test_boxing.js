@@ -305,7 +305,6 @@ test("achievements count by themselves and pay once", () => {
   for (let i = 0; i < 12; i++) c.history.push({ opp: "x", result: "you", how: "KO", round: 1 }); for (let i = 0; i < 4; i++) c.history.push({ opp: "x", result: "you", how: "split decision", round: 4 });
   ["landed", "jab", "cross", "hooks", "upper", "body", "counters", "misses", "blocks", "downs", "upright", "offfloor", "throws"].forEach(k => { c.totals[k] = 5000; });
   c.allWins = 500; c.quickWins = 99; KO.PRIZES.forEach(p => { c.prizes[p.id] = 1; }); ["speedbag", "heavybag", "rope", "mitts"].forEach(k => { c.drills[k] = 95; });
-  c.mma = { wins: 20, kos: 9, subs: 9, belts: ["a", "b", "c"], defenses: 9, lessons: { a: 1, b: 1, c: 1, d: 1 }, drills: { a: 95, b: 95, c: 95, d: 95 }, challenges: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["x" + i, true])) };
   KO.goalNews(c); assert(c.goals["everything" + (KO.GOALS.length - 1)], "the last one, when all the others are done"); assert.strictEqual(KO.statusName(c), "Legend"); assert.strictEqual(KO.goalLines(c).open.join("; "), ""); assert(c.power <= 99);
 });
 test("the achievements page: medals, points, ranks, kinds, and what is closest", () => {
@@ -432,8 +431,12 @@ test("quick fights: by strength, by style, a left-hander, or anyone", () => {
   const c = KO.newCareer("Kid", "orthodox", 1); assert.strictEqual(KO.QUICK.length, 9); for (const q of KO.QUICK) for (let i = 0; i < 5; i++) { const o = KO.quickOpponent(c, q.id, KO.makeRng(i + 1)); if (q.style) assert.strictEqual(o.style, q.style); if (q.stance) assert.strictEqual(o.stance, q.stance); const f = KO.newFight(c, o, { rounds: 4 }); assert(f.rounds === 4 && !f.bonus && f.venue); }
 });
 test("karate and jiu-jitsu are gone from every page and every word", () => {
-  const all = KO.HELP_TEXT + JSON.stringify([KO.GOALS, KO.CATEGORIES, KO.CHALLENGES, KO.TUTORIAL]); assert(!/dojo|karate|jiu/i.test(all)); for (const f of ["www/app.js", "www/sounds.js", "www/draw.js", "www/index.html", "linux/main.js", "package.nix", "scripts/build-linux.sh"]) assert(!/dojo|karate|jiu/i.test(require("fs").readFileSync(__dirname + "/../" + f, "utf8")), f);
+  const all = KO.HELP_TEXT + JSON.stringify([KO.GOALS, KO.CATEGORIES, KO.CHALLENGES, KO.TUTORIAL]); assert(!/dojo|karate|jiu|mixed martial|\bcage\b|\bmma\b/i.test(all)); for (const f of ["www/app.js", "www/sounds.js", "www/draw.js", "www/index.html", "linux/main.js", "package.nix", "scripts/build-linux.sh"]) assert(!/dojo|karate|jiu|mmaPage|\bMMA\b|cageB|startCage|cue_shoot|SPORTS/i.test(require("fs").readFileSync(__dirname + "/../" + f, "utf8")), f);
   const c = KO.newCareer("Kid", "orthodox", 1); c.dojo = { karate: { belt: 3 } }; assert(KO.fixCareer(JSON.parse(JSON.stringify(c))) && KO.profile(c), "a save from the Dojo days still opens");
+  // Mixed Martial Arts was taken out in 1.9.0: a save with a cage career, and medals from it, still opens, keeps its money and status, and the old medals are not counted.
+  const m = KO.newCareer("Kid", "orthodox", 2); m.kicks = 40; m.grappling = 35; m.money = 5000; m.status = 200; m.mma = { wins: 3, kos: 1, belts: ["regional"], drills: { pads: 95 }, lessons: { m1: true }, history: [{ opp: "x", result: "you" }] }; m.goals = { cagewins1: true, sports2: true };
+  const o = KO.fixCareer(JSON.parse(JSON.stringify(m))); assert(o); assert.strictEqual(KO.goalNews(o), "", "nothing is earned by opening it"); assert.strictEqual(KO.goalsDone(o), 0); assert.strictEqual(o.money, 5000); assert.strictEqual(o.status, 200); assert.deepStrictEqual(o.mma, m.mma, "the old data is left alone");
+  assert(!/cage|kicks|grappling|undefined|NaN/i.test(KO.profile(o).join(" ") + KO.achievementText(o) + KO.deleteText(o) + KO.goalLines(o).open.join(" "))); knockOut(KO.newFight(o, KO.nextOpponent(o), { seed: 5 })); assert.strictEqual(o.wins, 1);
 });
 test("old saves and damaged saves are mended, and an old champion goes on", () => {
   const c = oldCareer(); for (const k of ["goals", "totals", "defenses", "bonusMet"]) delete c[k]; c.circuit = 4; c.wins = 11; c.kos = 3; c.belts = ["a", "b", "c", "d"]; c.challenges = { firstko: true };
@@ -456,7 +459,7 @@ test("the home screen's numbers are in order: 1 to 9, then 0, then the letters",
   for (const [f, from] of [["www/app.js", 'page("home", c.name, ['], ["linux/main.js", "const items = [this.label(KO.record(c)"]]) {
     const src = require("fs").readFileSync(__dirname + "/../" + f, "utf8"), i = src.indexOf(from), list = src.slice(i, src.indexOf("Delete my profile", i)); assert(i > 0, f);
     assert(/fightB,/.test(list) && list.indexOf("fightB,") < list.indexOf("2. Gym"), f + ": 1 comes first");
-    assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(list.indexOf("cage ? null : cageB") > list.indexOf("0. Learn") && list.indexOf("cage ? null : cageB") < list.indexOf("A. Achievements"), f + ": M");
+    assert.strictEqual([...list.matchAll(/"_?([0-9A-Z])\. /g)].map(m => m[1]).join(""), "234567890A", f); assert(!/"_?M\. /.test(list), f + ": no M");
   }
 });
 test("the version is the same in every place that names it", () => {

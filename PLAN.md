@@ -84,3 +84,10 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
 
 New keys are checked against Linda's, Orca's and the Sona desktop's keys before they are used.
 Every key also has a button, as now.
+
+## Step 6 (1.9.0): Mixed Martial Arts taken out (2026-12-31)
+
+- Josh asked for it. The category on key M, the cage fights, lessons, drills and challenges, its
+  achievements, sounds, help and the "home screen starts with" setting are gone. The boxing, the
+  throws and everything else are the same.
+- Old saves open. What a boxer did in the cage stays in the save file, but nothing reads it.

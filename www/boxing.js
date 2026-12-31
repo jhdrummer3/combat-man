@@ -11,7 +11,7 @@
 // Events: { sound, pan, vol }  { say, who, urgent }  { crowd: level }  { music: name }
 "use strict";
 var KO = (function () {
-var VERSION = "1.8.0";
+var VERSION = "1.9.0";
 var NAME = "Combat Man";
 // How hard punches hurt. Lower means longer fights: 1.3.0 lowered it from 0.5 so fights go more rounds.
 var DMG = 0.36;
@@ -579,7 +579,7 @@ function withRewards(f, o) {
   return w.ev.concat([sayEv(f.summary, "color")]);
 }
 function times(n) { return n === 1 ? "once" : n === 2 ? "twice" : n + " times"; }
-function gain(c, stat, n) { c[stat] = clamp((c[stat] || 20) + n, 1, 99); }   // Kicks and Grappling start at 20, the first time you go into the cage
+function gain(c, stat, n) { c[stat] = clamp((c[stat] || 20) + n, 1, 99); }
 // 1.8.0: the energy meter, said whenever you are too tired. (The number is b.stam; the stat called stamina decides how fast it comes back.)
 function energyMeter(b) { return "Energy meter: " + Math.max(0, Math.floor(b.stam)) + " of 100."; }
 function fightStatus(f) {
@@ -867,29 +867,19 @@ goalSteps("blocks", "defense", total("blocks"), "Punches blocked in career fight
 goalSteps("downs", "power", total("downs"), "Knockdowns scored in career fights: #.", [[5, "Timber", 300], [20, "Lumberjack", 1500]]);
 goalSteps("upright", "chin", total("upright"), "Career wins without going down: #.", [[5, "Solid", 800]]);
 goalSteps("offfloor", "chin", total("offfloor"), "Career wins after being knocked down: #.", [[1, "Off the floor", 500]]);
-goalSteps("throws", "power", total("throws"), "Men picked up and thrown in career fights, in the ring and in the cage: #.", [[1, "Up you go", 200], [10, "Baggage handler", 800], [40, "Human crane", 2500]]);
+goalSteps("throws", "power", total("throws"), "Men picked up and thrown in career fights: #.", [[1, "Up you go", 200], [10, "Baggage handler", 800], [40, "Human crane", 2500]]);
 category = "training";
 goalSteps("trainer", "footwork", function (c) { return c.bonusMet || 0; }, "Trainer's challenges met: #.", [[3, "Good listener", 300], [8, "Star pupil", 1200]]);
 goalSteps("special", "stamina", challengesDone, "Special fights done: #.", [[10, "Challenge taker", 500], [30, "Halfway there", 2000], [CHALLENGES.length, "Every last one", 10000]]);
 goalSteps("allround", "footwork", lowest, "Every one of your stats at #.", [[60, "All-round boxer", 1000]]);
 goalSteps("topstat", "stamina", highest, "One of your stats at #.", [[90, "World-class talent", 1500]]);
-// The cage, training, prizes: achievements outside the boxing career.
-function cageOf(k) { return function (c) { var v = isObj(c.mma) ? c.mma[k] : 0; return Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : v || 0; }; }
-function goodDrills(c) { return [c.drills, isObj(c.mma) ? c.mma.drills : null].reduce(function (n, d) { return n + Object.keys(d || {}).filter(function (k) { return d[k] >= 90; }).length; }, 0); }
-function lessonsTaken(c) { return cageOf("lessons")(c) + (c.tutorial ? 1 : 0) + (c.throwTutorial ? 1 : 0); }
-function sportsWon(c) { return (c.wins > 0) + (cageOf("wins")(c) > 0); }
+// Training, prizes: achievements outside the boxing career.
+function goodDrills(c) { return Object.keys(c.drills || {}).filter(function (k) { return c.drills[k] >= 90; }).length; }
+function lessonsTaken(c) { return (c.tutorial ? 1 : 0) + (c.throwTutorial ? 1 : 0); }
 function prizesWon(c) { return PRIZES.filter(function (p) { return (c.prizes || {})[p.id]; }).length; }
-category = "cage";
-goalSteps("cagewins", "kicks", cageOf("wins"), "Cage career wins: #.", [[1, "Cage debut", 200], [5, "Cage regular", 700], [10, "King of the cage", 2000]]);
-goalSteps("cagekos", "power", cageOf("kos"), "Cage career knockouts: #.", [[1, "Good night", 250], [5, "Highlight reel", 1200]]);
-goalSteps("cagesubs", "grappling", cageOf("subs"), "Cage career wins by submission: #.", [[1, "Tap out", 250], [5, "Snake in the grass", 1200]]);
-goalSteps("cagebelts", "kicks", cageOf("belts"), "Cage belts won: #.", [[1, "Regional ruler", 500], [3, "Champion of the cage", 5000]]);
-goalSteps("cagedefenses", "grappling", cageOf("defenses"), "Cage title defenses: #.", [[1, "Not letting go", 2000], [5, "Cage dynasty", 6000]]);
-goalSteps("cagechallenges", "stamina", cageOf("challenges"), "Cage challenges done: #.", [[5, "Up for anything", 500], [20, "Nothing left to prove", 5000]]);
 category = "training";
-goalSteps("lessons", "defense", lessonsTaken, "Lessons finished: two with your trainer, and four in the cage: #.", [[2, "Eager to learn", 200], [6, "Teacher's favorite", 1000]]);
-goalSteps("drills", "speed", goodDrills, "Different drills done at 90 percent or better: #.", [[3, "Sharp", 300], [8, "Perfectionist", 2000]]);
-goalSteps("sports", "footwork", sportsWon, "Career wins in the ring and in the cage. You need both.", [[2, "Complete fighter", 1000]]);
+goalSteps("lessons", "defense", lessonsTaken, "Lessons finished with your trainer: #.", [[2, "Eager to learn", 200]]);
+goalSteps("drills", "speed", goodDrills, "Different drills done at 90 percent or better: #.", [[3, "Sharp", 300], [4, "Perfectionist", 2000]]);
 category = "prizes";
 goalSteps("allwins", "stamina", function (c) { return c.allWins || 0; }, "Wins of any kind, quick fights and challenges too: #.", [[5, "Winner", 150], [25, "Habit of winning", 700], [100, "Hundred wins", 5000]]);
 goalSteps("quickwins", "speed", function (c) { return c.quickWins || 0; }, "Quick fights won: #.", [[3, "Just for fun", 150], [15, "Weekend warrior", 800]]);
@@ -901,7 +891,7 @@ goalSteps("everything", "power", function (c) { return goalsDone(c); }, "Every o
 var MEDALS = { bronze: 10, silver: 25, gold: 50, platinum: 100 };
 function medal(g) { return g.cat === "last" ? "platinum" : g.money >= 2000 ? "gold" : g.money >= 500 ? "silver" : "bronze"; }
 var CATEGORIES = [
-  { id: "career", name: "Boxing career" }, { id: "punches", name: "Punches and defense" }, { id: "cage", name: "Mixed Martial Arts" },
+  { id: "career", name: "Boxing career" }, { id: "punches", name: "Punches and defense" },
   { id: "training", name: "Training" }, { id: "prizes", name: "Wins and prizes" }, { id: "last", name: "The last one" }
 ];
 var RANKS = [[0, "Newcomer"], [40, "Local hero"], [150, "Crowd favorite"], [350, "Contender"], [650, "Star"], [1000, "Superstar"], [1500, "Legend"]];
@@ -999,7 +989,7 @@ function goalLines(c, cat) {
 }
 // The question before a profile is deleted.
 function deleteText(c) {
-  return "Delete " + c.name + "? This removes your boxer for good: the record of " + record(c) + ", $" + c.money + ", your gear and belts, your challenges, achievements and prizes, and your cage progress. It cannot be undone. Your settings stay.";
+  return "Delete " + c.name + "? This removes your boxer for good: the record of " + record(c) + ", $" + c.money + ", your gear and belts, your challenges, and your achievements and prizes. It cannot be undone. Your settings stay.";
 }
 function challengeFinish(f) {
   var c = f.career, ch = f.challenge, met = ch.goal(f), first = met && !(c.challenges || {})[ch.id];
@@ -1299,16 +1289,14 @@ var HELP_TEXT = [
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and energy. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen. There are " + CHALLENGES.length + " special fights in " + GROUPS.length + " groups, from first steps to world class, each with a goal, like a first-round knockout, 12 misses, 20 jabs, winning while already hurt, or throwing a man three times. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
-  "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, training, and prizes, like 10 wins, 500 punches landed, or 10 throws. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals raise your status. The page tells you which three you are closest to.",
-  "Prizes: every fight you win brings money and a prize, in the ring and in the cage, and in quick fights and challenges too. A career win pays its purse; every other win pays 100 to 300 dollars. The prize can be more money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
-  "Losing: every fight you lose costs money and status, in the ring and in the cage. A career loss pays no purse, and costs a quarter of what the purse was. Any other loss costs 50 to 100 dollars. You never lose more than you have. Sparring costs nothing, and neither does a challenge you meet without winning.",
+  "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, training, and prizes, like 10 wins, 500 punches landed, or 10 throws. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals raise your status. The page tells you which three you are closest to.",
+  "Prizes: every fight you win brings money and a prize, in the career, and in quick fights and challenges too. A career win pays its purse; every other win pays 100 to 300 dollars. The prize can be more money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
+  "Losing: every fight you lose costs money and status. A career loss pays no purse, and costs a quarter of what the purse was. Any other loss costs 50 to 100 dollars. You never lose more than you have. Sparring costs nothing, and neither does a challenge you meet without winning.",
   "Your status: one score, from Newcomer to Legend. A career win gives 20 points, a title 40, and any other win 5. Medals give 10 to 100. A career loss takes 20 points away, and any other loss 5, so you can drop back down.",
   "Your trainer's challenge: every career fight has one, like landing 10 jabs or not going down. The home screen tells you which. Meet it and you earn a quarter of the purse extra, win or lose. S in the fight tells how far you are.",
   "After the world title, the career goes on: defend your belt against new challengers, each a little stronger, as many times as you like.",
-  "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, achievements and prizes, and cage progress. It asks first. Your settings stay. Then you can make a new boxer.",
+  "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, achievements and prizes. It asks first. Your settings stay. Then you can make a new boxer.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
-  "Mixed Martial Arts, key M on the home screen, is a career of its own beside the boxing. It is open from the start. Key 1 there is your next cage fight, 2 is Train, 3 is the Quick cage fight, and 4 is the Cage challenges. Train has four lessons with a coach, which teach every sound and key, and how to pick a man up and throw him, five drills, and sparring. Cage fights are three rounds of five minutes, five rounds for the world title. The Quick cage fight is a minigame: three rounds of two minutes against anyone you choose, off the record. The punches are the boxing keys: J, K, U, I, O and M. L is a leg kick, F a kick to the body, H a head kick, T a takedown, P picks him up to throw him, C ties him up against the cage, and E breaks away or gets you up from the ground. The arrows defend: Left or Right slips a straight punch or a kick to the body, Down ducks a hook, blocks a body shot, checks a leg kick and sprawls against a takedown, and Up gets you away from an uppercut or a head kick. On the ground, Up moves you to a better position or covers you, J punches from the top, and A, G, K and N are the submissions, finished at the top of the rising tone with Space. If he locks one on you, press Up again and again, or Q to tap. There is a career of its own, from a regional cage show to the world cage title and its defenses, and twenty cage challenges. To begin the home screen with Mixed Martial Arts instead of boxing, choose it when you make your boxer, or in Settings.",
-  "Mixed Martial Arts with just the arrow keys: standing, Up is a jab, Right a right hand, Left a leg kick and Down a takedown; press twice quickly for a head kick, Up, a body kick, Right, the cage, Left, or a throw, Down. Against the cage, Up is a knee, Right an uppercut, Down a takedown, and Left breaks away. On the ground, Up moves you up, Left goes for a submission, Right punches from the top, and Down gets you up. When something is coming at you, the arrows defend.",
   "Two lessons with your trainer, on the home screen. Key 8 is the tutorial: every sound and key, step by step. It is offered before your first fight. Key 0 is the second lesson: how to pick a man up, and throw him.",
   "Fight with just the arrow keys: turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab, Up twice quickly a jab and an uppercut, Right a right hand, Left a left hook, and Down a body shot. Down twice quickly picks him up; then any arrow slams him at the top of the tone, or gets you loose when he has you. If you are too far away, you step in by yourself, and when you are down, any arrow helps you up. It works in the gym and the tutorial too.",
   "Dodge with the arrow keys only: turn it on in Settings. Your punches stay on J, K, U, I, O and M. Left and Right slip, Down ducks a hook, or blocks a body shot when one is coming, and Up leans back from an uppercut. Shift and Space no longer dodge or block. Page Up steps in and Page Down steps back. Space still gets you up and starts the next round.",

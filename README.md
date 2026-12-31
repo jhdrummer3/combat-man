@@ -37,7 +37,7 @@ final bell, three judges score every round, ten points to nine.
 
 ## Pick him up and throw him
 
-Both boxers can pick each other up and throw each other, in the ring and in the cage.
+Both boxers can pick each other up and throw each other.
 
 - **You throw him:** get close and press P. It works best right after he misses, on a tired man, and
   when you have more power than he does. Once he is in the air, a tone rises: press P or Space at the
@@ -45,8 +45,8 @@ Both boxers can pick each other up and throw each other, in the ring and in the 
   he slips out. It costs a lot of energy, and you need about twelve seconds before the next one.
 - **He throws you:** a low growl that jumps up means he is reaching around you. Duck with the Down
   arrow, so he can't lift you. Blocking does not help. If he has you in the air, press Space again and
-  again (Up in the cage) to get loose before the tone reaches the top.
-- **Lessons:** key 0 on the home screen for the ring, and lesson 4 in the cage training.
+  again to get loose before the tone reaches the top.
+- **Lessons:** key 0 on the home screen.
 - For boxing with punches only, turn off "Throws in boxing" in Settings.
 
 ## From simple to advanced
@@ -73,30 +73,6 @@ most fights go several rounds, and many go to the judges.
 - **Your record:** wins, losses, knockouts, belts and every fight in your history.
 - **Quick fight:** an exhibition, 4 rounds, against an easy, tough or world-class opponent, a style
   you choose, a left-hander, or a surprise.
-
-## Mixed Martial Arts
-
-Key M on the home screen. It is a career of its own beside the boxing, and it is open from the
-start. When you make your boxer, or in Settings, you choose whether the home screen starts with
-boxing or with the cage; you can always do both.
-
-1. **Fight:** your next cage fight, by sound: three rounds of five minutes, five for a title,
-   ending by knockout, the referee, a tap, or the judges. There are 14 fights, from a regional cage
-   show (5) to the national rankings (6) and the world cage title (3), against strikers, wrestlers,
-   submission experts and all-rounders. After that you defend your title as often as you like.
-2. **Train:** four lessons with a coach that teach every sound and key, and how to pick a man up and
-   throw him; five drills (pad work,
-   defense on your feet, the sprawl, ground defense, and everything at once); and sparring.
-3. **Quick cage fight:** a minigame, off the record: three rounds of two minutes against an
-   easy, tough or world-class opponent, a style you choose, or a surprise. Quick fight, key 6 on
-   the home screen, leads there too.
-4. **Cage challenges:** 24 cage fights with a goal, like a win by submission, 12 leg kicks,
-   three throws, or never being taken down.
-
-Punches are the boxing keys. L leg kick, F body kick, H head kick, T takedown, P pick him up and throw, C to the cage,
-E break away or get up. The arrows defend: Left or Right slips, Down gets low (duck, check,
-sprawl), Up covers high. On the ground, Up improves your position, J punches from the top, and
-A, G, K and N are the submissions. Fighting with just the arrow keys works here too.
 
 ## Challenges
 
@@ -130,12 +106,12 @@ each a little stronger, and you defend your belt as many times as you like.
 
 Key A on the home screen.
 
-- **Achievements:** 90 of them, for boxing, the cage, training, and prizes. They count
+- **Achievements:** 75 of them, for boxing, training, and prizes. They count
   by themselves. Each is a bronze, silver, gold or platinum medal, pays money, and raises a stat
   by 1. Medals raise your status. The page tells
   you which three you are closest to. Punches and wins of every kind are counted from version
   1.7.0 on; career wins, knockouts and belts from before count too.
-- **Money and prizes:** every fight you win brings both, in the ring and in the cage,
+- **Money and prizes:** every fight you win brings both, in the career,
   and in quick fights and challenges too. A career win pays its purse, and every other win pays
   100 to 300 dollars. The prize is more money, a training session, a better stat, or one of 34 things
   for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best
@@ -150,7 +126,7 @@ Key A on the home screen.
 ## Delete your profile
 
 Delete my profile, near the end of the home screen, removes your boxer: the record, money, gear,
-belts, challenges, achievements and prizes, and the cage progress. It asks first, and No is the first
+belts, challenges, achievements and prizes. It asks first, and No is the first
 choice. Your settings stay. Then you make a new boxer. There is one profile at a time.
 
 ## Fight with just the arrow keys
@@ -209,9 +185,6 @@ players see the ring, both boxers, health and energy bars, and the round clock.
 
 - `www/boxing.js`: the fights, the career, the drills and the shop. `node tests/test_boxing.js`
   checks them, including hundreds of fights to keep knockouts and decisions realistic.
-- `www/lessons.js`: the small engine that plays the cage lessons and drills, one step at a time.
-- `www/mma.js`: Mixed Martial Arts. `node tests/test_mma.js` plays the lessons, the whole career,
-  every challenge, and hundreds of cage fights.
 - `www/sounds.js`: every sound (`node tests/sound_check.js [folder]`). `www/draw.js`: the pictures.
 - `www/app.js`: the Windows and Android screens. `linux/main.js`: the Linux game (GTK 3, GJS).
 
