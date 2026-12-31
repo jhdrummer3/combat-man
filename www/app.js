@@ -212,13 +212,12 @@ function newBoxerPage(note) {
 }
 
 // ---- Home: the career ---------------------------------------------------------------------------------------------
-function fightLabel(opp) { return KO.careerOver(career) ? "1. Defend your title against " + opp.name : "1. Fight " + opp.name; }
 function homePage(note) {
   stopAll();
   if (!career) { newBoxerPage(); return; }
   const c = career, opp = KO.nextOpponent(c);
   const goals = KO.goalNews(c), next = KO.nextText(c); if (goals) persist();
-  const fightB = btn(fightLabel(opp), () => beforeFight(() => startFight(opp, false)), "main", "1");
+  const fightB = btn("1. " + KO.fightLabel(c), () => beforeFight(() => startFight(opp, false)), "main", "1");
   page("home", c.name, [   // the numbers go 1 to 9, then 0, then the letters: keep them in that order
     para(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money"), goals ? para(goals) : null, para(next),
     fightB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
@@ -558,6 +557,7 @@ window.appSelfTest = async () => {
     for (let i = 0; i < 40 && !f.stats.throws; i++) { f.attack = null; f.nextAttack = f.t + 9; f.liftWait = 0; f.you.stam = 100; f.you.busyUntil = 0; press("p"); if (f.lift) { while (f.lift && f.lift.t / f.lift.len < 0.97) run(KO.fightTick(f, 0.03, false)); await shot("k6-throw"); if (f.lift) press("p"); } }
     must(f.stats.throws === 1, "P picks him up and throws him"); f.lift = { by: "them", t: 0, len: 9, band: -1, got: 0, need: 3, last: -9 }; const loose = f.stats.looseFrom; for (let i = 0; i < 30 && f.lift; i++) { press(" "); run(KO.fightTick(f, 0.12, false)); } must(!f.lift && f.stats.looseFrom === loose + 1, "Space gets you loose"); leaveFight(); }
   homePage(); press("m"); must(pageId === "home" && !/Mixed|cage/i.test(document.body.textContent), "M does nothing on the home screen, and no Mixed Martial Arts is left"); newBoxerPage(); must(document.querySelectorAll("main select").length === 2, "a new boxer: the stance and how hard"); homePage();
+  { const at = career.fightInCircuit; career.fightInCircuit = 4; homePage(); must(/^1\. Fight .*, for the amateur circuit title$/.test(document.activeElement.textContent), "a title fight on the home screen"); career.fightInCircuit = at; homePage(); }
   quickPage(); must(document.querySelectorAll("main button").length === KO.QUICK.length + 1, "every quick fight"); await settingsPage(); helpPage(); homePage();
   must(localStorage.getItem(KEY), "saved"); const rec = KO.record(career);
   // The world champion defends the title.

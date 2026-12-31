@@ -437,7 +437,7 @@ class Win {
     if (!this.career) { this.newBoxerPage(); return; }
     const c = this.career, opp = KO.nextOpponent(c);
     const goals = KO.goalNews(c), next = KO.nextText(c); if (goals) this.persist();
-    const fightB = this.button((KO.careerOver(c) ? "_1. Defend your title against " : "_1. Fight ") + opp.name, () => this.beforeFight(() => this.startFight(opp, false)), "Key 1");
+    const fightB = this.button("_1. " + KO.fightLabel(c), () => this.beforeFight(() => this.startFight(opp, false)), "Key 1");
     fightB.get_style_context().add_class("main");
     const hist = c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."];
     const items = [this.label(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), fightB,   // the numbers go 1 to 9, then 0, then the letters: keep them in that order
@@ -752,6 +752,7 @@ async function selfTest(w) {
     must(f.stats.throws === 1, "P picks him up and throws him"); f.lift = { by: "them", t: 0, len: 9, band: -1, got: 0, need: 3, last: -9 }; const loose = f.stats.looseFrom; for (let i = 0; i < 30 && f.lift; i++) { tapKey("space"); w.run(KO.fightTick(f, 0.12, false)); } must(!f.lift && f.stats.looseFrom === loose + 1, "Space gets you loose"); w.leaveFight(); }
   w.held = null;
   w.homePage(); press("m"); must(w.pageId === "home", "M does nothing on the home screen"); w.held = null;
+  { const at = w.career.fightInCircuit; w.career.fightInCircuit = 4; w.homePage(); must(/Fight .*, for the amateur circuit title$/.test(w.win.get_focus().get_label()), "a title fight on the home screen"); w.career.fightInCircuit = at; w.homePage(); }
   // The real recordings are found in www/sounds, for every recorded sound.
   for (const n of SK.RECORDED) must(w.sounds.path(n).indexOf("/www/sounds/") >= 0 && w.sounds.has(n), "the recording " + n);
   w.quickPage(); must(w.quickButtons.length === KO.QUICK.length, "every quick fight"); w.settingsPage(); w.helpPage(); w.homePage();

@@ -57,9 +57,21 @@ Both boxers can pick each other up and throw each other.
   drain stamina.
 - **Champion:** fast punches, feints and combinations.
 
-Four opponent styles: brawlers, out-boxers, counter-punchers and swarmers. The career has 25
-fights on five circuits: amateur (5), regional (5), national (6), continental (5) and the world
-title (4), from 4-round bouts to 12-round title fights. A career from an older version keeps its
+Four opponent styles: brawlers, out-boxers, counter-punchers and swarmers. The career has 46
+fights on ten circuits, and 13 belts to win:
+
+1. Amateur circuit, 5 fights of 4 rounds.
+2. City championship, 4 fights.
+3. Regional circuit, 5 fights.
+4. The Knockout Cup, a tournament: quarterfinal, semifinal and final.
+5. National rankings, 6 fights.
+6. Continental circuit, 5 fights of 12 rounds.
+7. International circuit, 5 fights.
+8. World title, 4 fights.
+9. The road to undisputed champion: 4 fights, each for another champion's belt.
+10. The heavier weight class, 5 fights, for a second world title.
+
+The last fight of every circuit is a title fight, and the ring announcer says so. A career from an older version keeps its
 boxers and belts, and gets the new fights added. Boxers take punches well:
 most fights go several rounds, and many go to the judges.
 
@@ -99,14 +111,14 @@ The first groups suit a new boxer on Rookie. The last ones need a boxer trained 
 staying on your feet. The home screen tells you which. Meet it, and you earn a quarter of the
 purse extra, win or lose.
 
-**Title defenses:** the career no longer ends with the world title. New challengers keep coming,
+**Title defenses:** the career never ends. When you hold every title, new challengers keep coming,
 each a little stronger, and you defend your belt as many times as you like.
 
 ## Achievements and prizes
 
 Key A on the home screen.
 
-- **Achievements:** 75 of them, for boxing, training, and prizes. They count
+- **Achievements:** 82 of them, for boxing, training, and prizes. They count
   by themselves. Each is a bronze, silver, gold or platinum medal, pays money, and raises a stat
   by 1. Medals raise your status. The page tells
   you which three you are closest to. Punches and wins of every kind are counted from version
