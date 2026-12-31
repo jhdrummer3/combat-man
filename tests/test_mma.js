@@ -8,7 +8,6 @@ let passed = 0;
 function test(name, fn) { try { fn(); passed++; console.log("ok   " + name); } catch (e) { console.log("FAIL " + name + "\n" + e.stack); process.exitCode = 1; } }
 const said = ev => ev.filter(e => e.say).map(e => e.say).join(" ");
 function career(k) { const c = KO.newCareer("Kid", "orthodox", 3); MMA.fix(c); if (k) ["power", "speed", "stamina", "defense", "chin", "footwork", "kicks", "grappling"].forEach(x => { c[x] = k; }); return c; }
-function open(c) { c.dojo.karate.lessons.k1 = true; c.dojo.jiujitsu.lessons.j1 = true; return c; }
 const ONE = { up: "up", down: "down", left: "left", right: "right", jab: "up", cross: "right", low: "left", takedown: "down", knee: "up", body: "up", pound: "right", getup: "down", armbar: "left", triangle: "left", kimura: "left", choke: "left", tap: "down", space: "up", status: "up", finish: "up" }, TWO = { round: "up", front: "right", clinch: "left" };
 function playLesson(c, id, arrows) {
   const s = MMA.newSession(c, "lesson", id, { arrows, seed: 7 }); let text = said(DOJO.start(s)), n = 0;
@@ -52,23 +51,25 @@ test("fights end every way: knockout, stoppage, submission and the judges, for b
   assert(Object.keys(ends).some(k => /^them:(unanimous|split) decision/.test(k)), "he can win on the cards: " + JSON.stringify(ends));
 });
 test("the career: win every fight, three belts, purses, and then the challenges", () => {
-  const c = open(career(97)), money = c.money; let n = 0;
+  const c = career(97), money = c.money; let n = 0;
   while (!MMA.champion(c) && n++ < 40) { const O = MMA.ORGS[c.mma.org], s = MMA.newSession(c, "fight", "", { seed: n, level: "Rookie" }); assert.strictEqual(s.rounds, O.rounds); MMA.autoFight(s, 1, "mix"); assert(s.over && s.summary); }
   assert(MMA.champion(c), "champion after " + n); assert.strictEqual(c.mma.belts.length, 3); assert(c.money > money + 15000);
-  assert.strictEqual(c.mma.history.length, n); assert(!MMA.menu(c).some(m => m.kind === "fight")); assert(/world cage champion/.test(MMA.tabText(c)));
+  assert.strictEqual(c.mma.history.length, n); assert(/^Defend your cage title/.test(MMA.fightLabel(c))); assert(/world cage champion/.test(MMA.tabText(c)));
   assert(MMA.profileLines(c).join(" ").includes("world cage championship")); assert.strictEqual(c.wins, 0, "the boxing record is its own");
   const back = MMA.fix(JSON.parse(JSON.stringify(c))); assert.strictEqual(MMA.record(back), MMA.record(c), "a saved career loads the same");
 });
 test("losing means a rematch, and an old save without MMA opens", () => {
-  const c = open(career()), o = MMA.nextOpponent(c).name, s = MMA.newSession(c, "fight", "", { seed: 3, level: "Champion" }); MMA.autoFight(s, 0, "nothing");
+  const c = career(), o = MMA.nextOpponent(c).name, s = MMA.newSession(c, "fight", "", { seed: 3, level: "Champion" }); MMA.autoFight(s, 0, "nothing");
   assert.strictEqual(s.result, "them"); assert.strictEqual(c.mma.losses, 1); assert.strictEqual(MMA.nextOpponent(c).name, o);
-  const old = KO.newCareer("Old", "orthodox", 9); delete old.mma; delete old.dojo; assert(!MMA.isOpen(MMA.fix(old))); assert(/To open it/.test(MMA.tabText(old)));
+  const old = KO.newCareer("Old", "orthodox", 9); delete old.mma; delete old.dojo; assert(/Next cage fight/.test(MMA.tabText(MMA.fix(old))), "open to everyone, from the start"); delete old.mma.drills; delete old.mma.defenses; MMA.fix(old); assert(MMA.menu(old, "train").length === 9 && old.mma.defenses === 0);
 });
 test("every challenge can be met, pays once, and does not count on the record", () => {
-  const PLAN = { taptap: "submit", chop: "strike", wall: "strike", slam: "slam", pound: "pound", hurt: "mix", titan: "mix" };
+  const PLAN = { taptap: "submit", chop: "strike", wall: "strike", slam: "slam", pound: "pound", hurt: "mix", titan: "mix", ribs: "strike", longjab: "strike", makehimpay: "strike", lightsout: "strike", fencework: "cage", rain: "pound", noturf: "strike", notap: "strike" };
+  assert.strictEqual(MMA.CHALLENGES.length, 20); assert.strictEqual(new Set(MMA.CHALLENGES.map(x => x.id)).size, 20);
+  const base = ch => ch.lvl >= 60 ? 60 : ch.lvl > 40 ? 50 : 40;
   for (const ch of MMA.CHALLENGES) {
-    let met = 0; const c = career(ch.id === "titan" ? 80 : 40), money = c.money;
-    for (let i = 0; i < 30; i++) { ["power", "chin", "kicks", "grappling"].forEach(k => { c[k] = ch.id === "titan" ? 80 : 40; }); const s = MMA.newSession(c, "challenge", ch.id, { seed: 50 + i * 3, level: "Pro" }); MMA.autoFight(s, 0.9, PLAN[ch.id]); if (s.met) met++; }
+    let met = 0; const c = career(ch.id === "titan" ? 80 : base(ch)), money = c.money;
+    for (let i = 0; i < 30; i++) { ["power", "chin", "kicks", "grappling"].forEach(k => { c[k] = ch.id === "titan" ? 80 : base(ch); }); const s = MMA.newSession(c, "challenge", ch.id, { seed: 50 + i * 3, level: "Pro" }); MMA.autoFight(s, 0.9, PLAN[ch.id]); if (s.met) met++; }
     assert(met >= 5, ch.id + " met " + met + " of 30"); assert.strictEqual(c.money, money + ch.money, ch.id + " pays once"); assert.strictEqual(c.mma.wins + c.mma.losses, 0);
   }
 });
@@ -100,7 +101,27 @@ test("every sound exists, every button works, everything said is clean, and ever
   }
   for (const p in MMA.POS) assert(seen[p], "the fight reaches " + p);
 });
+test("the drills: perfect answers with the keys and with just the arrows, mistakes, and what they pay", () => {
+  for (const x of MMA.DRILLS) for (const how of ["keys", "arrows", "nothing"]) {
+    const c = career(40), arrows = how === "arrows", s = MMA.newSession(c, "drill", x.id, { arrows, seed: 11 }); let text = said(DOJO.start(s)), n = 0;
+    while (!s.over && n++ < 20000) {
+      const ev = DOJO.tick(s, 0.1, false); text += " " + said(ev); const p = s.practice;
+      if (how !== "nothing" && s.phase === "practice" && p.att && !p.att.done) { const a = (x.id === "pads" ? MMA.CALLS : MMA.ATTACKS)[p.att.kind].right[0]; if (!arrows) text += " " + said(DOJO.key(s, a)); else { if (TWO[a]) DOJO.arrow(s, TWO[a]); text += " " + said(DOJO.arrow(s, x.id === "pads" ? TWO[a] || ONE[a] : a)); } }
+    }
+    assert(s.over, x.id); assert.strictEqual(s.tries, x.n); assert.strictEqual(s.good, how === "nothing" ? 0 : x.n, x.id + " " + how); assert.strictEqual(c.energy, 2); assert.strictEqual(c[x.stat], how === "nothing" ? 40 : 42); assert(!/\{|undefined|NaN/.test(text + s.summary + DOJO.status(s)), x.id);
+    assert(n * 0.1 < 75, x.id + " takes about a minute at most: " + n * 0.1); if (how !== "nothing") assert.strictEqual(c.mma.drills[x.id], 100);
+    KOD.dojo({ rect() {}, circle() {}, ring() {}, line() {}, poly() {}, text(z) { assert(!/undefined|NaN/.test(z)); } }, s, 900, 420, false);
+  }
+});
+test("the quick cage fight: against anyone, nothing at stake", () => {
+  for (const q of MMA.QUICK) for (let i = 0; i < 6; i++) { const c = career(45), before = JSON.stringify(c), s = MMA.newSession(c, "quick", q.id, { seed: i + 3, level: "Pro" }); assert(s.rounds === 3 && s.len === 120); if (q.style) assert.strictEqual(s.opp.style, q.style); MMA.autoFight(s, 0.7, "mix"); assert(s.over && /exhibition/.test(s.summary)); assert.strictEqual(JSON.stringify(c), before, "nothing changes"); }
+});
+test("the cage champion defends the title again and again", () => {
+  const c = career(97); let n = 0; while (!MMA.champion(c) && n++ < 40) MMA.autoFight(MMA.newSession(c, "fight", "", { seed: n, level: "Rookie" }), 1, "mix");
+  const o = MMA.nextOpponent(c); assert(o && MMA.nextOpponent(c) === o); for (let i = 0; i < 12 && c.mma.defenses < 3; i++) { const s = MMA.newSession(c, "fight", "", { seed: i + 60, level: "Rookie" }); assert.strictEqual(s.rounds, 5); MMA.autoFight(s, 1, "mix"); }
+  assert.strictEqual(c.mma.defenses, 3); assert.strictEqual(c.mma.belts.length, 3); assert.notStrictEqual(MMA.nextOpponent(c).name, o.name); assert(/3 title defenses/.test(MMA.nextText(c)));
+});
 test("files: the Linux installers and the web page all carry the cage", () => {
   for (const f of ["package.nix", "scripts/build-linux.sh", "www/index.html", "linux/main.js"]) assert(fs.readFileSync(__dirname + "/../" + f, "utf8").includes("mma.js"), f);
 });
-console.log(passed + " tests passed");
+console.log(passed + " tests passed" + (process.exitCode ? ", some FAILED" : ""));

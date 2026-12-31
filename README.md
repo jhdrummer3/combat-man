@@ -58,7 +58,7 @@ most fights go several rounds, and many go to the judges.
 
 ## The Dojo: Karate and Jiu-Jitsu
 
-Key 0 on the home screen. The Dojo has three tabs: Karate, Jiu-Jitsu, and Mixed Martial Arts.
+Key 0 on the home screen. The Dojo has two tabs: Karate and Jiu-Jitsu.
 Each art has three lessons with a teacher, step by step like the boxing tutorial, two drills,
 and bouts or matches against other students. Lessons raise your Kicks or your Grappling; drills
 and bouts use a training session, like the gym. Every win earns a stripe, and enough stripes
@@ -77,17 +77,30 @@ Jiu-Jitsu. Opponents get tougher as your belt goes up.
   out from under side control. A armbar, G triangle, K kimura, N rear-naked choke, each from its
   own positions; finish it at the very top of the rising tone. When he locks one on you, press
   Up again and again to fight out, or Q to tap. Matches end with a tap, or on points.
-- **Mixed Martial Arts** opens when you have passed the first Karate and the first Jiu-Jitsu
-  lessons. Three lessons with a coach put it together: kicks, takedowns, the sprawl, the cage,
-  ground and pound, and submissions. Then come cage fights by sound: three rounds of five
-  minutes, five for a title, ending by knockout, the referee, a tap, or the judges. It has a
-  career of its own (a regional cage show, the national rankings, the world cage title) against
-  strikers, wrestlers, jiu-jitsu experts and all-rounders, sparring, and seven cage challenges.
-  Punches are the boxing keys. L leg kick, F body kick, H head kick, T takedown, C to the cage,
-  E break away or get up. The arrows defend: Left or Right slips, Down gets low (duck, check,
-  sprawl), Up covers high. On the ground, Up improves your position, J punches from the top, and
-  A, G, K and N are the submissions.
 - Fighting with just the arrow keys works in the Dojo too.
+
+## Mixed Martial Arts
+
+Key M on the home screen. It is a career of its own beside the boxing, and it is open from the
+start. When you make your boxer, or in Settings, you choose whether the home screen starts with
+boxing or with the cage; you can always do both.
+
+1. **Fight:** your next cage fight, by sound: three rounds of five minutes, five for a title,
+   ending by knockout, the referee, a tap, or the judges. You climb from a regional cage show to
+   the national rankings and the world cage title, against strikers, wrestlers, jiu-jitsu experts
+   and all-rounders. After that you defend your title as often as you like.
+2. **Train:** three lessons with a coach that teach every sound and key; five drills (pad work,
+   defense on your feet, the sprawl, ground defense, and everything at once); and sparring.
+3. **Quick cage fight:** a minigame, with nothing at stake: three rounds of two minutes against an
+   easy, tough or world-class opponent, a style you choose, or a surprise. Quick fight, key 6 on
+   the home screen, leads there too.
+4. **Cage challenges:** twenty cage fights with a goal, like a win by submission, 12 leg kicks,
+   or never being taken down.
+
+Punches are the boxing keys. L leg kick, F body kick, H head kick, T takedown, C to the cage,
+E break away or get up. The arrows defend: Left or Right slips, Down gets low (duck, check,
+sprawl), Up covers high. On the ground, Up improves your position, J punches from the top, and
+A, G, K and N are the submissions. Fighting with just the arrow keys works here too.
 
 ## Challenges
 

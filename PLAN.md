@@ -66,6 +66,10 @@ those games. Their sounds belong to their makers. Every recording stays CC0, unc
 - Delete my profile on the home screen, with a question first.
   Done: a test plays every special fight on every level until a good computer player meets it.
 
+- Mixed Martial Arts is a category of its own, key M, and no longer locked: train (lessons, five
+  drills, sparring), fight (with title defenses), a quick cage fight as a minigame, and twenty
+  cage challenges. The home screen can start with it.
+
 ## Keys
 
 New keys are checked against Linda's, Orca's and the Sona desktop's keys before they are used.

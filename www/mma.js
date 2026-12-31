@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Combat Man: Mixed Martial Arts (1.6.0). Lessons with a coach, sparring, and fights in a cage by sound:
+// Combat Man: Mixed Martial Arts (1.6.0; a category of its own since 1.7.0). Lessons, drills, sparring, and fights in a cage by sound:
 // punches, kicks, takedowns, the cage wall and the ground, with a career and challenges of their own.
-// It plugs into the Dojo (dojo.js): a session here has this file as its "engine".
+// It uses the lesson engine of the Dojo (dojo.js): a session here has this file as its "engine".
 // Copyright (C) 2026 Carol and Josh (jhdrummer3). All fighters and shows are made up.
 "use strict";
 var MMA = (function () {
@@ -41,7 +41,7 @@ function fix(c) {
   D.fix(c);
   var m = c.mma = c.mma || {};
   ["wins", "losses", "draws", "kos", "subs", "org", "fight"].forEach(function (k) { m[k] = m[k] || 0; });
-  m.belts = m.belts || []; m.history = m.history || []; m.lessons = m.lessons || {}; m.challenges = m.challenges || {};
+  m.defenses = m.defenses || 0; m.drills = m.drills || {}; m.belts = m.belts || []; m.history = m.history || []; m.lessons = m.lessons || {}; m.challenges = m.challenges || {};
   if (!m.opponents || !m.opponents.length) {
     var rng = K.makeRng((c.seed || 1) + 991), used = {}, kinds = Object.keys(STYLES), n = 0; m.opponents = [];
     ORGS.forEach(function (O, i) {
@@ -50,35 +50,58 @@ function fix(c) {
   }
   return c;
 }
-function isOpen(c) { return D.mmaOpen(c); }
 function champion(c) { return fix(c).mma.org >= ORGS.length; }
-function nextOpponent(c) { var m = fix(c).mma, i = 0; for (var k = 0; k < m.org && k < ORGS.length; k++) i += ORGS[k].fights; return champion(c) ? null : m.opponents[i + m.fight]; }
+function nextOpponent(c) { var m = fix(c).mma, i = 0; for (var k = 0; k < m.org && k < ORGS.length; k++) i += ORGS[k].fights; return champion(c) ? titleChallenger(c) : m.opponents[i + m.fight]; }
+// After the world cage title: a new challenger for every defense, a little stronger each time.
+function titleChallenger(c) {
+  var m = c.mma;
+  if (!m.challenger) { var used = {}; m.opponents.forEach(function (o) { used[o.name] = 1; }); m.challenger = Object.assign(newFighter(K.makeRng((c.seed || 1) + 991 + 613 * (m.defenses + 1)), Math.min(92, 74 + 2 * m.defenses), used), { org: ORGS.length - 1 }); }
+  return m.challenger;
+}
+function an(st) { return "a" + (/^[aeiou]/.test(STYLES[st].name) ? "n " : " ") + STYLES[st].name; }
+function count(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 function record(c) { var m = fix(c).mma; return m.wins + " wins, " + m.losses + " losses" + (m.draws ? ", " + m.draws + " draws" : "") + ", " + m.kos + " by knockout, " + m.subs + " by submission"; }
 function lessonsPassed(c) { var m = fix(c).mma; return LESSONS.filter(function (l) { return m.lessons[l.id]; }).length; }
 function nextText(c) {
-  if (champion(c)) return "You are the world cage champion! Defend your name in the challenges.";
-  var o = nextOpponent(c), O = ORGS[o.org];
-  return "Next cage fight: " + o.name + ", " + o.nick + ", a" + (/^[aeiou]/.test(STYLES[o.style].name) ? "n " : " ") + STYLES[o.style].name + ". " + O.rounds + " rounds, " + O.name + ".";
+  var o = nextOpponent(c), O = ORGS[o.org], ch = champion(c);
+  return (ch ? "You are the world cage champion, with " + count(c.mma.defenses, "title defense") + "! Next title defense: " : "Next cage fight: ") + o.name + ", " + o.nick + ", " + an(o.style) + ". " + O.rounds + " rounds" + (ch ? " for your belt." : ", " + O.name + ".");
 }
 function profileLines(c) {
-  fix(c); if (!isOpen(c)) return ["Mixed Martial Arts: not open yet. Pass the first Karate lesson and the first Jiu-Jitsu lesson."];
-  var m = c.mma;
+  var m = fix(c).mma;
   return ["Mixed Martial Arts: " + record(c) + ". Lessons passed: " + lessonsPassed(c) + " of " + LESSONS.length + ". Cage challenges done: " + challengesDone(c) + " of " + CHALLENGES.length + "."]
-    .concat(m.belts.length ? ["In the cage you have won " + m.belts.join(", and ") + "."] : [])
+    .concat(m.belts.length ? ["In the cage you have won " + m.belts.join(", and ") + "." + (m.defenses ? " Title defenses: " + m.defenses + "." : "")] : [])
     .concat(m.history.slice(-10).map(function (h) { return "Cage: " + (h.result === "you" ? "won" : h.result === "them" ? "lost" : "drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + "."; }));
 }
 function tabText(c) {
-  if (!isOpen(c)) return "Mixed Martial Arts puts boxing, karate and jiu-jitsu together, in a cage. To open it, pass the first Karate lesson and the first Jiu-Jitsu lesson.";
-  return "Mixed Martial Arts. Boxing, karate and jiu-jitsu together, in a cage. You: " + record(c) + ". " + nextText(c) + (lessonsPassed(c) < LESSONS.length ? " Take the lessons first: they teach every sound and key." : "");
+  return "Mixed Martial Arts. Boxing, karate and jiu-jitsu together, in a cage. You: " + record(c) + ". " + nextText(c) + (lessonsPassed(c) < LESSONS.length ? " New here? Take the lessons in Train first: they teach every sound and key." : "");
 }
 
-// The choices on the tab, in order, under their headings. Both front ends show the same ones.
-function menu(c) {
-  fix(c); var m = c.mma, o = nextOpponent(c), list = [];
-  if (o) list.push({ head: "Your next cage fight", kind: "fight", id: "", label: "Fight " + o.name + ": " + ORGS[o.org].name + ", " + ORGS[o.org].rounds + " rounds" });
-  LESSONS.forEach(function (l, i) { list.push({ head: "Lessons with your coach", kind: "lesson", id: l.id, label: "Lesson " + (i + 1) + ": " + l.name + (m.lessons[l.id] ? " (passed)" : "") }); });
-  list.push({ head: "Training", kind: "spar", id: "", label: "Cage sparring: one light round, builds Kicks and Grappling" });
-  challengeLines(c).forEach(function (l, i) { list.push({ head: "Cage challenges", kind: "challenge", id: l.id, label: (i + 1) + ". " + l.label }); });
+// What you can do in Mixed Martial Arts. Both front ends show the same pages, in this order.
+var SECTIONS = [
+  { id: "train", name: "Train", about: "Lessons with your coach, drills, and sparring. Drills and sparring use a training session." },
+  { id: "quick", name: "Quick cage fight", about: "A minigame: three rounds of two minutes, nothing at stake. It does not count on your record." },
+  { id: "challenges", name: "Cage challenges", about: "Cage fights with a goal. The first time you meet it, you earn money and a stat goes up by 2. They do not count on your record." }
+];
+function sectionOf(kind) { return kind === "fight" ? "" : kind === "quick" ? "quick" : kind === "challenge" ? "challenges" : "train"; }
+function fightLabel(c) { var o = nextOpponent(c); return champion(c) ? "Defend your cage title against " + o.name + ", " + ORGS[o.org].rounds + " rounds" : "Fight " + o.name + ": " + ORGS[o.org].name + ", " + ORGS[o.org].rounds + " rounds"; }
+var QUICK = [
+  { id: "easy", name: "An easy opponent", lvl: 28 }, { id: "tough", name: "A tough opponent", lvl: 52 }, { id: "world", name: "A world-class opponent", lvl: 80 },
+  { id: "striker", name: "A striker, about as good as you", style: "striker" }, { id: "wrestler", name: "A wrestler, about as good as you", style: "wrestler" },
+  { id: "jiujitsu", name: "A jiu-jitsu expert, about as good as you", style: "jiujitsu" }, { id: "surprise", name: "Surprise me: anyone at all" }
+];
+function quickOpponent(c, id, rng) {
+  var q = QUICK.filter(function (x) { return x.id === id; })[0] || QUICK[0], mine = (c.power + c.speed + c.defense + c.kicks + c.grappling) / 5;
+  return Object.assign(newFighter(rng, q.lvl || (q.style ? clamp(mine, 24, 85) : rng.range(24, 85)), {}, q.style), { org: 0 });
+}
+// The buttons of one page, in order, under their headings.
+function menu(c, section) {
+  var m = fix(c).mma, list = [];
+  if (section === "train") {
+    LESSONS.forEach(function (l, i) { list.push({ head: "Lessons with your coach", kind: "lesson", id: l.id, label: "Lesson " + (i + 1) + ": " + l.name + (m.lessons[l.id] ? " (passed)" : "") }); });
+    DRILLS.forEach(function (x) { list.push({ head: "Drills", kind: "drill", id: x.id, label: x.name + ": builds " + x.stat + (m.drills[x.id] ? ", best " + m.drills[x.id] + "%" : "") + ". " + x.about }); });
+    list.push({ head: "Sparring", kind: "spar", id: "", label: "Cage sparring: one light round, builds Kicks and Grappling" });
+  } else if (section === "quick") QUICK.forEach(function (q) { list.push({ head: "", kind: "quick", id: q.id, label: q.name }); });
+  else challengeLines(c).forEach(function (l, i) { list.push({ head: "", kind: "challenge", id: l.id, label: (i + 1) + ". " + l.label }); });
   return list;
 }
 
@@ -170,20 +193,45 @@ var LESSONS = [
 ];
 D.LESSONS.mma = LESSONS;
 
+// ---- Drills (1.7.0): many answers in a row, faster than in the lessons --------------------------------------------------
+// The pads: your coach calls a move, and you throw it.
+var CALLS = {
+  jab: { call: "Jab!", right: ["jab"], ok: "hit_jab", word: "the jab: {jab}" }, cross: { call: "Right hand!", right: ["cross"], ok: "hit_head", word: "the right hand: {cross}" },
+  legkick: { call: "Leg kick!", right: ["low"], ok: "kick", word: "the leg kick: {low}" }, bodykick: { call: "Body kick!", right: ["front"], ok: "kick_2", word: "the body kick: {front}" },
+  headkick: { call: "Head kick!", right: ["round"], ok: "kick_3", word: "the head kick: {round}" }, shot: { call: "Takedown!", right: ["takedown"], ok: "takedown", word: "the takedown: {takedown}" }
+};
+var DRILLS = [
+  { id: "pads", name: "Pad work", stat: "kicks", about: "Your coach calls a move, and you throw it.", say: "Pad work. I call it, you throw it: jab, right hand, leg kick, body kick, head kick, takedown. Fourteen calls.", n: 14, kinds: ["jab", "cross", "legkick", "bodykick", "headkick", "shot"] },
+  { id: "feet", name: "Defense on your feet", stat: "defense", about: "Punches and kicks, fast.", say: "Defense on your feet. Listen, and answer each strike. Straight things, slip. Low things and hooks, down. High things, up. Fourteen strikes.", n: 14, kinds: ["straight", "front", "hook", "body", "low", "upper", "round"] },
+  { id: "sprawl", name: "Sprawl drill", stat: "grappling", about: "He shoots for your legs again and again, with strikes mixed in.", say: "Sprawl drill. When you hear his feet rush in, sprawl: {down}. Watch out, I mix in strikes. Fourteen.", n: 14, kinds: ["shoot", "shoot", "straight", "upper"] },
+  { id: "ground", name: "Ground defense", stat: "grappling", about: "Passes, punches from above, sweeps and submissions.", say: "Ground defense. Passes from the left and right, punches from above, sweeps and submissions. Fourteen.", n: 14, kinds: ["passL", "passR", "pound", "sweep", "sub"] },
+  { id: "everything", name: "Everything at once", stat: "stamina", about: "Standing and on the ground, mixed, twenty times.", say: "Everything at once, on your feet and on the ground. Twenty. Breathe, and listen.", n: 20, kinds: ["straight", "front", "hook", "body", "low", "upper", "round", "shoot", "passL", "passR", "pound", "sweep", "sub"] }
+];
+function drillPassed(s) {
+  var c = s.c, m = fix(c).mma, x = s.drill, pc = Math.round(100 * s.good / s.tries), g = pc >= 90 ? 2 : pc >= 50 ? 1 : 0, best = pc > (m.drills[x.id] || 0);
+  s.result = "done"; if (best) m.drills[x.id] = pc; gain(c, x.stat, g); c.energy = Math.max(0, c.energy - 1);
+  s.summary = x.name + ": " + s.good + " of " + s.tries + ", " + pc + " percent" + (best ? ", your best yet" : "") + ". " + (g ? cap(x.stat) + " up by " + g + ", to " + c[x.stat] + "." : "No gain this time. Half of them right builds " + x.stat + ".") + " Training sessions left before your next fight: " + c.energy + ".";
+}
+
 // ---- A session: a lesson, a sparring round, a career fight, or a challenge ----------------------------------------------
 function newSession(c, kind, id, opts) {
   opts = opts || {}; fix(c);
   var s = { engine: api, art: "mma", c: c, kind: kind, id: id || "", arrows: !!opts.arrows, keys: KEYS, names: NAMES, namesArrows: NAMES_ARROWS, passed: lessonPassed,
     rng: K.makeRng(opts.seed || (Date.now() & 0x7fffffff) || 1), t: 0, over: false, phase: "intro", wait: 0, score: 0, tries: 0, good: 0, summary: "", result: null };
   if (kind === "lesson") { s.len = 300; s.title = "Mixed Martial Arts lesson: " + LESSONS.filter(function (l) { return l.id === id; })[0].name; return s; }
-  var ch = kind === "challenge" ? challenge(id) : null, o = opts.opponent || (ch ? challengeOpponent(id) : kind === "spar" ? newFighter(s.rng, clamp((c.kicks + c.grappling) / 2 + 4, 24, 80)) : nextOpponent(c));
+  if (kind === "drill") {   // a drill is a lesson with one long practice
+    s.kind = "lesson"; s.drill = DRILLS.filter(function (x) { return x.id === id; })[0]; s.calls = CALLS; s.passed = drillPassed; s.len = 300; s.title = "Cage drill: " + s.drill.name;
+    s.lesson = { name: s.drill.name, steps: [{ say: s.drill.say, practice: s.drill.n, kinds: s.drill.kinds, warn: 1.2, rest: 0.9 }, { say: "Time! Good work.", done: true }] };
+    return s;
+  }
+  var ch = kind === "challenge" ? challenge(id) : null, o = opts.opponent || (ch ? challengeOpponent(id) : kind === "quick" ? quickOpponent(c, id, s.rng) : kind === "spar" ? newFighter(s.rng, clamp((c.kicks + c.grappling) / 2 + 4, 24, 80)) : nextOpponent(c));
   var O = ORGS[o.org] || ORGS[0];
   s.level = K.LEVELS[opts.level] ? opts.level : "Rookie"; s.L = K.LEVELS[s.level];
   s.opp = o; s.challenge = ch; s.org = O;
-  s.rounds = ch ? ch.rounds : kind === "spar" ? 1 : O.rounds; s.len = kind === "spar" ? 120 : opts.roundLen || 300; s.round = 1; s.clock = 0;
+  s.rounds = ch ? ch.rounds : kind === "spar" ? 1 : kind === "quick" ? 3 : O.rounds; s.len = kind === "spar" || kind === "quick" ? 120 : opts.roundLen || 300; s.round = 1; s.clock = 0;
   s.you = fighter(c.name, c); s.them = fighter(o.name, o);
   s.pos = "stand"; s.hold = null; s.attack = null; s.next = 0; s.lock = null; s.mine = null; s.still = 0; s.scores = [[], [], []];
-  s.stats = { sprawls: 0, takedowns: 0, low: 0, counters: 0, subsTried: 0, taken: 0 };
+  s.stats = { sprawls: 0, takedowns: 0, low: 0, counters: 0, subsTried: 0, taken: 0, downed: 0, ground: 0, by: {} };
   s.title = kind === "spar" ? "Cage sparring" : c.name + " against " + o.name + ", in the cage";
   if (ch && ch.set) ch.set(s);
   return s;
@@ -199,7 +247,7 @@ function lessonPassed(s) {
   s.summary = "Lesson passed: " + s.lesson.name + "." + (firstTime ? " Kicks and Grappling go up by 1, to " + c.kicks + " and " + c.grappling + "." : "") + " You answered " + s.good + " of " + s.tries + " attacks.";
 }
 function gain(c, k, x) { c[k] = clamp(c[k] + x, 1, 99); }
-function costsSession(kind) { return kind === "spar"; }
+function costsSession(kind) { return kind === "spar" || kind === "drill"; }
 
 // ---- Where the fight is ------------------------------------------------------------------------------------------------
 // up: your way forward. subs: what you can lock on from there. his: what he does there. pound: how hard punches from the top land.
@@ -230,7 +278,7 @@ function start(s) {
     sayEv("Ladies and gentlemen, welcome to " + s.org.venue + "! " + s.rounds + " rounds of mixed martial arts, in the cage!", "ring"),
     sayEv("Fighting out of the blue corner, " + (s.challenge ? "" : "with " + o.wins + " wins and " + o.losses + " losses, ") + o.name + "... " + o.nick + "!", "ring"),
     sayEv("And out of the red corner, " + (s.challenge ? "" : "with " + m.wins + " wins and " + m.losses + " losses, ") + c.name + "!", "ring"),
-    sayEv("He is a" + (/^[aeiou]/.test(STYLES[o.style].name) ? "n " : " ") + STYLES[o.style].name + ". " + STYLES[o.style].talk + (s.challenge ? " Your challenge: " + s.challenge.name + ". " + s.challenge.about + " It does not count on your record." : ""), "trainer")];
+    sayEv("He is a" + (/^[aeiou]/.test(STYLES[o.style].name) ? "n " : " ") + STYLES[o.style].name + ". " + STYLES[o.style].talk + (s.challenge ? " Your challenge: " + s.challenge.name + ". " + s.challenge.about + " It does not count on your record." : s.kind === "quick" ? " An exhibition: three short rounds, nothing at stake. Have fun." : ""), "trainer")];
 }
 function startRound(s) {
   s.phase = "round"; s.clock = 0; s.ten = false; s.pos = "stand"; s.hold = null; s.attack = null; s.lock = null; s.mine = null; s.still = 0; s.next = s.t + 2.4;
@@ -299,7 +347,7 @@ function hisMove(s, k) {
   }
   if (k.kind === "shoot") {
     if (s.pos === "stand" && r() < 0.3) { s.pos = "cage"; s.hold = "them"; s.still = 0; s.next = s.t + 1.5; return [hitEv(s, "cage", 0, 1), sayEv("He drives you into the cage! Break away with " + n(s, "getup") + ".", "pbp", true)]; }
-    b.rt++; go(s, r() < 0.3 ? "sidebot" : "guard");
+    b.rt++; s.stats.downed++; go(s, r() < 0.3 ? "sidebot" : "guard");
     return [hitEv(s, "takedown", 0, 1), { crowd: 0.9 }, sayEv("He takes you down! You are " + POS[s.pos].words + ".", "pbp", true)];
   }
   if (k.kind === "passL" || k.kind === "passR") { var p = HIS_PASS[s.pos]; if (!p) return ev; go(s, p[0]); return [sndEv("mat", 0, 0.9), sayEv(p[1], "pbp", true)]; }
@@ -409,13 +457,13 @@ function strike(s, a) {
   var land = A.land * (0.72 + skill / 190) / (0.75 + b.defense / 200) * (counter ? 1.5 : 1) * (same ? 0.65 : 1) * (b.stam < 20 ? 1.2 : 1) * (b.legs < 35 ? 1.15 : 1) * (s.level === "Rookie" ? 1.12 : 1);
   if (r() > Math.min(0.92, land)) {
     // A slow kick can be caught.
-    if (A.kick && !A.legs && r() < 0.1 + (b.grappling - y.kicks) / 300) { b.rt++; go(s, "guard"); return [hitEv(s, "takedown", 0, 1), sayEv("He catches your leg, and puts you on your back!", "pbp", true)]; }
+    if (A.kick && !A.legs && r() < 0.1 + (b.grappling - y.kicks) / 300) { b.rt++; s.stats.downed++; go(s, "guard"); return [hitEv(s, "takedown", 0, 1), sayEv("He catches your leg, and puts you on your back!", "pbp", true)]; }
     var bl = r() < 0.55; ev.push(hitEv(s, bl ? "block" : "whiff", A.pan || 0, 0.8));
     if (r() < 0.2) ev.push(sayEv(bl ? "Blocked." : r.pick(["Misses.", "Just short."]), "pbp"));
     return ev;
   }
   var d = damage(s, y, b, A.dmg, (counter ? 1.6 : 1) * (A.kick ? 0.7 + y.kicks / 170 : 1)); hurt(s, y, b, A, d);
-  if (a === "low") s.stats.low++; if (counter) s.stats.counters++;
+  if (a === "low") s.stats.low++; s.stats.by[a] = (s.stats.by[a] || 0) + 1; if (counter) s.stats.counters++;
   ev.push(hitEv(s, A.snd, A.pan || 0, 1), { crowd: 0.8 });
   if (counter && r() < 0.6) ev.push(sayEv(r.pick(["What a counter!", "He pays for that miss!"]), "pbp")); else if (r() < (d > 7 ? 0.7 : 0.18)) ev.push(sayEv(r.pick(["Big " + A.name + "!", "The " + A.name + " lands!"]), "pbp"));
   return ev.concat(after(s, b, y, A));
@@ -456,7 +504,7 @@ function groundKey(s, a) {
     var t = tired(s, 4); if (t) return t;
     y.thrown++; y.stam -= 4.5 * (1.2 - y.stamina / 250); y.busyUntil = s.t + 0.6;
     if (r() > clamp(0.42 + (y.grappling - b.grappling) / 200 + (P.pound - 0.75) * 0.5, 0.2, 0.85)) return [hitEv(s, "block", 0, 0.7)];
-    var A = { name: "punches on the ground" }, d = damage(s, y, b, 8.5, P.pound); hurt(s, y, b, A, d);
+    var A = { name: "punches on the ground" }, d = damage(s, y, b, 8.5, P.pound); hurt(s, y, b, A, d); s.stats.ground++;
     return [hitEv(s, d > 5.5 ? "hit_heavy" : "hit_head", r.range(-0.3, 0.3), 1), { crowd: 0.8 }].concat(r() < 0.25 ? [sayEv(r.pick(["Ground and pound!", "Big shots from the top!", "He has to do something down there!"]), "pbp")] : [], after(s, b, y, A));
   }
   var step = a === "up" && P.up ? P.up : P.esc && P.esc.keys.indexOf(a) >= 0 ? P.esc : null;
@@ -486,6 +534,12 @@ function squeeze(s) {
 // The arrows defend, or move on the ground. With "just the arrow keys" on, they also attack.
 function arrow(s, dir) {
   var twice = s.lastDir === dir && s.t - s.lastAt < 0.4; s.lastDir = twice ? null : dir; s.lastAt = s.t;
+  if (s.phase === "practice" && s.drill && s.drill.id === "pads") {   // the pads: the same arrows as in a fight, twice quickly for the big kicks
+    var at = s.practice.att, w = at && !at.done ? CALLS[at.kind].right[0] : "";
+    if (!s.arrows || !w) return [];
+    if (ARROW_TWICE[dir] === w) return twice ? D.plain.key(s, w) : [];
+    return D.plain.key(s, ARROW_STAND[dir]);
+  }
   if (s.kind === "lesson") {
     var st = D.plain.step(s), list = (s.phase === "wait" && (s.stage === 1 ? st.then : st.want)) || [];
     if (s.phase === "wait") {
@@ -567,19 +621,22 @@ function finish(s, result, how, why) {
   if (result !== "draw") ev.push({ music: result === "you" ? "victory" : "defeat" });
   lines.push((result === "you" ? "You win by " : result === "them" ? "You lose by " : "The fight ends in a ") + (result === "draw" ? "draw" : words) + ". You landed " + y.landed + " of " + y.thrown + ", he landed " + b.landed + ". Takedowns: " + s.stats.takedowns + ". Sprawls: " + s.stats.sprawls + ".");
   if (s.challenge) lines.push(challengeEnd(s));
+  else if (s.kind === "quick") lines.push("That was an exhibition, so nothing changes on your record.");
   else {
-    var O = ORGS[m.org] || ORGS[ORGS.length - 1], purse = Math.round(O.purse * (result === "you" ? 1 : result === "draw" ? 0.6 : 0.4) * (stopped && result === "you" ? 1.25 : 1));
+    var champ = champion(c), O = ORGS[m.org] || ORGS[ORGS.length - 1], purse = Math.round(O.purse * (result === "you" ? 1 : result === "draw" ? 0.6 : 0.4) * (stopped && result === "you" ? 1.25 : 1));
     c.money += purse; c.energy = 3; lines.push("Your purse: $" + purse + ".");
     m.history.push({ opp: o.name, result: result, how: HOW[how] || how, round: s.round });
     if (result === "you") {
-      m.wins++; if (HOW[how]) m.kos++; if (how === "submission") m.subs++; m.fight++; gain(c, "kicks", 1); gain(c, "grappling", 1);
-      if (m.fight >= O.fights) { m.belts.push(O.belt); m.org++; m.fight = 0; lines.push("You win " + O.belt + "! " + (m.org >= ORGS.length ? "You are the champion of the world, in the cage!" : "Next: " + ORGS[m.org].name + ", " + ORGS[m.org].rounds + " rounds a fight.")); }
-    } else if (result === "them") { m.losses++; lines.push("You'll get a rematch. Train, and come back stronger."); } else { m.draws++; lines.push("You will fight him again."); }
+      m.wins++; if (HOW[how]) m.kos++; if (how === "submission") m.subs++; gain(c, "kicks", 1); gain(c, "grappling", 1);
+      if (champ) { m.defenses++; m.challenger = null; lines.push("You keep your world cage title! That is " + count(m.defenses, "title defense") + "."); }
+      else if (++m.fight >= O.fights) { m.belts.push(O.belt); m.org++; m.fight = 0; lines.push("You win " + O.belt + "! " + (m.org >= ORGS.length ? "You are the champion of the world, in the cage! Now defend your title: new challengers are waiting." : "Next: " + ORGS[m.org].name + ", " + ORGS[m.org].rounds + " rounds a fight.")); }
+    } else if (result === "them") { m.losses++; lines.push(champ ? "He beat you tonight, but your contract gives you a rematch before the belt changes hands. Train hard!" : "You'll get a rematch. Train, and come back stronger."); } else { m.draws++; lines.push("You will fight him again."); }
   }
   s.summary = lines.join(" "); ev.push(sayEv(s.summary, "color"));
   return ev;
 }
 function status(s) {
+  if (s.drill) return s.title + ". " + s.good + " right so far.";
   if (s.kind === "lesson") return s.title + ". Step " + (s.step + 1) + " of " + s.lesson.steps.length + ".";
   var y = s.you, b = s.them, left = Math.max(0, Math.round(s.len - s.clock)), sick = function (f) { return f.legs < 60 ? ", legs " + Math.round(f.legs) : ""; };
   return "Round " + s.round + " of " + s.rounds + ", " + (left >= 60 ? Math.floor(left / 60) + " minutes " : "") + left % 60 + " seconds left. You are " + (s.pos === "cage" ? (s.hold === "you" ? "holding him against the cage" : "pressed against the cage") : POS[s.pos].words) +
@@ -598,6 +655,8 @@ function buttons(s) {
 // ---- Challenges -------------------------------------------------------------------------------------------------------------------
 function won(s) { return s.result === "you"; }
 function standing(s) { return !(s.result === "them" && /KO|submission/.test(s.how)); }
+function more(id, name, about, lvl, style, rounds, money, stat, goal, extra) { return Object.assign({ id: id, name: name, about: about, lvl: lvl, style: style, rounds: rounds, money: money, stat: stat }, goal || { goal: won, left: function () { return "Win the fight."; } }, extra || {}); }
+function counted(value, need, words) { return { goal: function (s) { return value(s) >= need && standing(s); }, left: function (s) { return words + ": " + value(s) + " of " + need + "."; } }; }
 var CHALLENGES = [
   { id: "taptap", name: "Tap, tap, tap", about: "Win by submission. Three rounds against a striker who is lost on the ground.", lvl: 28, style: "striker", rounds: 3, money: 400, stat: "grappling", goal: function (s) { return won(s) && s.how === "submission"; }, left: function () { return "Make him tap."; } },
   { id: "chop", name: "Chop the tree", about: "Land 12 leg kicks, and still be standing at the end. Three rounds.", lvl: 32, style: "allround", chin: 90, rounds: 3, money: 400, stat: "kicks", goal: function (s) { return s.stats.low >= 12 && standing(s); }, left: function (s) { return "Leg kicks landed: " + s.stats.low + " of 12."; } },
@@ -605,7 +664,21 @@ var CHALLENGES = [
   { id: "slam", name: "Takedown artist", about: "Take him down 4 times. Three rounds.", lvl: 32, style: "striker", chin: 96, rounds: 3, money: 450, stat: "grappling", goal: function (s) { return s.stats.takedowns >= 4; }, left: function (s) { return "Takedowns: " + s.stats.takedowns + " of 4."; } },
   { id: "pound", name: "Ground and pound", about: "Win by stopping him with punches on the ground. Three rounds.", lvl: 32, style: "allround", chin: 88, rounds: 3, money: 500, stat: "power", goal: function (s) { return won(s) && s.how === "TKO" && s.why === "ground and pound"; }, left: function () { return "Stop him on the ground."; } },
   { id: "hurt", name: "Down, not out", about: "You start hurt, with 50 health and a bad leg. Win anyway. Three rounds.", lvl: 32, style: "allround", rounds: 3, money: 700, stat: "chin", set: function (s) { s.you.hp = 50; s.you.legs = 60; }, goal: won, left: function () { return "Win the fight."; } },
-  { id: "titan", name: "The titan", about: "The hardest cage fight in the game: five rounds with a champion who does everything. Win.", lvl: 88, style: "allround", rounds: 5, money: 3000, stat: "power", goal: won, left: function () { return "Win the fight."; } }
+  { id: "titan", name: "The titan", about: "The hardest cage fight in the game: five rounds with a champion who does everything. Win.", lvl: 88, style: "allround", rounds: 5, money: 3000, stat: "power", goal: won, left: function () { return "Win the fight."; } },
+  // New in 1.7.0. Always add at the end: the place in this list decides who the opponent is.
+  more("firstcage", "First night in the cage", "Win a two-round fight against an easy opponent.", 22, "allround", 2, 250, "stamina"),
+  more("ribs", "Break the ribs", "Land 5 kicks to the body, and still be standing at the end. Three rounds.", 30, "striker", 3, 400, "kicks", counted(function (s) { return s.stats.by.front || 0; }, 5, "Body kicks landed"), { chin: 96 }),
+  more("longjab", "The long jab", "Land 12 jabs, and still be standing at the end. Three rounds.", 30, "allround", 3, 350, "speed", counted(function (s) { return s.stats.by.jab || 0; }, 12, "Jabs landed"), { chin: 96 }),
+  more("makehimpay", "Make him pay", "Land 6 counters: answer his strike, and hit back at once. Three rounds.", 32, "striker", 3, 450, "speed", counted(function (s) { return s.stats.counters; }, 6, "Counters"), { chin: 96 }),
+  more("lightsout", "Lights out", "Win by knockout, on your feet. Three rounds.", 28, "striker", 3, 500, "power", { goal: function (s) { return won(s) && s.how === "KO"; }, left: function () { return "Knock him out on your feet."; } }, { chin: 25 }),
+  more("fencework", "Fence work", "Tie him up against the cage, and land 5 knees. Three rounds.", 30, "allround", 3, 450, "stamina", counted(function (s) { return s.stats.by.knee || 0; }, 5, "Knees landed"), { chin: 96 }),
+  more("rain", "Make it rain", "Land 15 punches from the top, on the ground. Three rounds.", 30, "striker", 3, 500, "power", counted(function (s) { return s.stats.ground; }, 15, "Ground punches landed"), { chin: 96 }),
+  more("noturf", "Never on your back", "Win, and do not let a wrestler take you down more than once. Two rounds.", 26, "wrestler", 2, 600, "grappling", { goal: function (s) { return won(s) && s.stats.downed <= 1; }, left: function (s) { return "Times taken down: " + s.stats.downed + ". No more than one."; } }),
+  more("notap", "Do not tap", "A jiu-jitsu master. You do not have to win: just last three rounds.", 60, "jiujitsu", 3, 700, "grappling", { goal: standing, left: function () { return "Be there at the end of round three."; } }),
+  more("beatstriker", "Storm the striker", "Beat a dangerous striker. Three rounds.", 48, "striker", 3, 700, "defense"),
+  more("beatwrestler", "Out-wrestle the wrestler", "Beat a strong wrestler. Three rounds.", 48, "wrestler", 3, 700, "grappling"),
+  more("beatjiujitsu", "Solve the puzzle", "Beat a clever jiu-jitsu expert. Three rounds.", 48, "jiujitsu", 3, 700, "chin"),
+  more("fiverounds", "Championship rounds", "Beat a top contender over five rounds.", 62, "allround", 5, 1500, "stamina", null, { chin: 80 })
 ];
 function challenge(id) { return CHALLENGES.filter(function (x) { return x.id === id; })[0] || null; }
 function challengeOpponent(id) { var ch = challenge(id); return Object.assign(newFighter(K.makeRng(9100 + CHALLENGES.indexOf(ch) * 173), ch.lvl, {}, ch.style), { org: ch.lvl > 75 ? 2 : 0 }, ch.chin ? { chin: ch.chin } : {}); }
@@ -629,7 +702,8 @@ function autoFight(s, skill, plan) {
     if (s.mine) { if (s.mine.wind.t / s.mine.wind.len >= 0.97 && r() < 0.3 + skill) key(s, "finish"); continue; }
     if (s.attack) { if (s.attack.at - s.t < 0.3 && !s.attack.tried) { if (r() < skill * 0.6) key(s, ATTACKS[s.attack.kind].right[0]); } continue; }
     if ((plan === "pound" || plan === "slam") && r() < 0.1) { key(s, s.pos === "stand" || s.pos === "cage" ? r.pick(["jab", "takedown"]) : POS[s.pos].bottom ? "getup" : plan === "slam" ? "getup" : r.pick(["up", "jab", "jab"])); continue; }
-    if (plan === "pound" || plan === "slam" || plan === "nothing" || r() > 0.03 + 0.07 * skill) continue;
+    if (plan === "cage" && r() < 0.08) { key(s, s.pos === "stand" ? "clinch" : s.pos === "cage" ? "body" : "getup"); continue; }
+    if (plan === "pound" || plan === "slam" || plan === "cage" || plan === "nothing" || r() > 0.03 + 0.07 * skill) continue;
     var P = POS[s.pos];
     if (s.pos === "cage") key(s, r.pick(["body", "upper", "takedown", "getup"]));
     else if (s.pos === "stand") key(s, plan === "strike" ? r.pick(["jab", "cross", "hook", "low", "front", "round"]) : plan === "wrestle" || plan === "submit" ? r.pick(["jab", "takedown", "takedown"]) : r.pick(["jab", "jab", "cross", "hook", "low", "low", "front", "round", "takedown"]));
@@ -641,7 +715,8 @@ function autoFight(s, skill, plan) {
 
 var api = {
   STYLES: STYLES, ORGS: ORGS, KEYS: KEYS, NAMES: NAMES, NAMES_ARROWS: NAMES_ARROWS, ATTACKS: ATTACKS, STRIKES: STRIKES, LESSONS: LESSONS, POS: POS, CHALLENGES: CHALLENGES,
-  fix: fix, isOpen: isOpen, champion: champion, nextOpponent: nextOpponent, record: record, nextText: nextText, profileLines: profileLines, tabText: tabText, lessonsPassed: lessonsPassed,
+  DRILLS: DRILLS, CALLS: CALLS, QUICK: QUICK, SECTIONS: SECTIONS, sectionOf: sectionOf, fightLabel: fightLabel,
+  fix: fix, champion: champion, nextOpponent: nextOpponent, record: record, nextText: nextText, profileLines: profileLines, tabText: tabText, lessonsPassed: lessonsPassed,
   challenge: challenge, challengeOpponent: challengeOpponent, challengesDone: challengesDone, challengeLines: challengeLines, newFighter: newFighter,
   menu: menu, newSession: newSession, costsSession: costsSession, start: start, tick: tick, key: key, arrow: arrow, status: status, buttons: buttons, autoFight: autoFight
 };

@@ -138,7 +138,7 @@ test("the career keeps skills, belts and records, and the profile and tabs tell 
   const lines = DOJO.profileLines(c); assert.strictEqual(lines.length, 2); assert(/Karate: White belt/.test(lines[0]) && /Jiu-Jitsu: White belt/.test(lines[1]), lines.join(" | "));
   assert(/Bouts: 0 won/.test(lines[0]) && /Matches: 0 won/.test(lines[1]));
   assert(/^Karate\./.test(DOJO.tabText(c, "karate")));
-  assert(!DOJO.mmaOpen(c)); c.dojo.karate.lessons.k1 = true; c.dojo.jiujitsu.lessons.j1 = true; assert(DOJO.mmaOpen(c));
+  c.dojo.karate.lessons.k1 = true;
   assert.strictEqual(DOJO.fix(JSON.parse(JSON.stringify(c))).dojo.karate.lessons.k1, true, "kept through a save");
 });
 test("every sound the Dojo plays exists, and every button's action is understood", () => {

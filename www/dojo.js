@@ -40,7 +40,6 @@ function rank(c, art) {
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 function gainSkill(c, art, n) { var k = ARTS[art].skill; c[k] = clamp(c[k] + n, 1, 99); return c[k]; }
 function lessonsPassed(c, art) { var n = 0; LESSONS[art].forEach(function (l) { if (fix(c).dojo[art].lessons[l.id]) n++; }); return n; }
-function mmaOpen(c) { return lessonsPassed(c, "karate") >= 1 && lessonsPassed(c, "jiujitsu") >= 1; }
 function profileLines(c) {
   fix(c);
   return Object.keys(ARTS).map(function (a) {
@@ -250,8 +249,10 @@ function buttons(s) {
 }
 
 // ---- Lessons --------------------------------------------------------------------------------------------------
+// A thing to answer in a practice: a strike with its sound, or a move the coach calls out (the pads in mma.js).
+function attackOf(s, kind) { return ATTACKS[s.art][kind] || s.calls[kind]; }
 function lessonStep(s) { return s.lesson.steps[s.step]; }
-function lessonStart(s) { s.lesson = lessonOf(s.art, s.id); s.step = 0; s.good = 0; s.tries = 0; return lessonSay(s); }
+function lessonStart(s) { s.lesson = s.lesson || lessonOf(s.art, s.id); s.step = 0; s.good = 0; s.tries = 0; return lessonSay(s); }
 function lessonSay(s) {
   var st = lessonStep(s), ev = [sayEv(fill(s, st.say), "trainer", true)];
   s.count = 0; s.stage = 0; s.phase = "listen"; s.wait = 0.6; s.wind = null; s.goodStep = 0;
@@ -264,8 +265,7 @@ function lessonPassed(s) {
   var c = s.c, d = c.dojo[s.art], first = !d.lessons[s.id], k = ARTS[s.art].skill;
   d.lessons[s.id] = true; s.result = "passed";
   if (first) gainSkill(c, s.art, 2);
-  s.summary = "Lesson passed: " + s.lesson.name + "." + (first ? " " + cap(k) + " goes up by 2, to " + c[k] + "." : "") + (s.tries ? " You answered " + s.good + " of " + s.tries + " strikes." : "") +
-    (mmaOpen(c) && first ? " Mixed Martial Arts is open to you now." : "");
+  s.summary = "Lesson passed: " + s.lesson.name + "." + (first ? " " + cap(k) + " goes up by 2, to " + c[k] + "." : "") + (s.tries ? " You answered " + s.good + " of " + s.tries + " strikes." : "");
 }
 function windStep(s, dt, ev) {
   s.wind.t += dt; var band = Math.floor(Math.min(1, s.wind.t / s.wind.len) * 8);
@@ -288,13 +288,13 @@ function lessonTick(s, dt, busy) {
     if (busy && !p.att) return ev;
     if (!p.att && s.t >= p.next) {
       if (p.left <= 0) { s.phase = "next"; s.wait = 0.3; return [sayEv("You answered " + s.goodStep + " of " + st.practice + ". " + (s.goodStep >= st.practice * 0.6 ? "Excellent!" : "Keep at it in the drills."), "trainer")]; }
-      var kind = pick(s.rng, st.kinds || DEFAULT_KINDS[s.art]); A = ATTACKS[s.art][kind];
+      var kind = pick(s.rng, st.kinds || DEFAULT_KINDS[s.art]); A = attackOf(s, kind);
       var pan = A.pan !== undefined ? A.pan : A.side ? pick(s.rng, [-0.8, 0.8]) : 0;
-      p.att = { kind: kind, at: s.t + 1.4, done: false }; p.left--;
-      return [sndEv(A.cue, pan, 1)];
+      p.att = { kind: kind, at: s.t + (A.call ? 2 : st.warn || 1.4), done: false }; p.left--;
+      return [A.call ? sayEv(A.call, "trainer", true) : sndEv(A.cue, pan, 1)];
     }
     if (p.att && s.t > p.att.at + 0.25) {
-      var a = p.att; p.att = null; p.next = s.t + 1.6; A = ATTACKS[s.art][a.kind];
+      var a = p.att; p.att = null; p.next = s.t + (st.rest || 1.6); A = attackOf(s, a.kind);
       if (!a.done) return [sndEv("hit_body", 0, 0.6), sayEv("Too late. That was " + fill(s, A.word) + ".", "trainer", true)];
     }
   }
@@ -307,7 +307,7 @@ function lessonKey(s, a) {
   if (a === "repeat") { if (s.phase === "practice" || s.phase === "next") return ev; s.phase = "listen"; s.wait = 0.4; s.wind = null; return [sayEv(fill(s, st.say), "trainer", true)]; }
   if (s.phase === "practice") {
     var p = s.practice; if (!p.att || p.att.done) return ev;
-    var A = ATTACKS[s.art][p.att.kind]; p.att.done = true;
+    var A = attackOf(s, p.att.kind); p.att.done = true;
     if (A.right.indexOf(a) >= 0) { s.good++; s.goodStep++; return [sndEv(A.ok || (s.art === "karate" ? "block" : "whiff"), 0, 0.8), sayEv("Good!", "trainer", true)]; }
     return [sndEv("hit_body", 0, 0.7), sayEv("Not that. That was " + fill(s, A.word) + ".", "trainer", true)];
   }
@@ -623,7 +623,7 @@ function autoPlay(s, plan) {
 
 return {
   ARTS: ARTS, LESSONS: LESSONS, DRILLS: DRILLS, ATTACKS: ATTACKS, POS: POS, KEYS: KEYS,
-  fix: fix, rank: rank, beltName: beltName, profileLines: profileLines, tabText: tabText, lessonsPassed: lessonsPassed, mmaOpen: mmaOpen,
+  fix: fix, rank: rank, beltName: beltName, profileLines: profileLines, tabText: tabText, lessonsPassed: lessonsPassed,
   plain: { start: lessonStart, tick: lessonTick, key: lessonKey, step: lessonStep }, keysFor: keysFor, windStep: windStep, windQuality: windQuality, SUB_NAMES: SUB_NAMES,
   newSession: newSession, costsSession: costsSession, start: start, tick: tick, key: key, arrow: arrow, status: status, buttons: buttons, keyName: keyName, autoPlay: autoPlay
 };
