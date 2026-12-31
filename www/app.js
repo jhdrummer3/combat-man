@@ -224,10 +224,10 @@ function homePage(note) {
   const fightB = btn(fightLabel(opp), () => beforeFight(() => startFight(opp, false)), "main", "1");
   const cageB = btn("M. Mixed Martial Arts: train, fight, and quick cage fights", () => mmaPage(), S.sport === "mma" ? "main" : "", "m"), cage = S.sport === "mma";
   page("home", c.name, [
-    para(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money"), goals ? para(goals) : null, para(next),
+    para(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money"), goals ? para(goals) : null, para(next),
     cage ? cageB : null, fightB, cage ? null : cageB, btn("2. Gym: train (" + c.energy + " sessions left)", gymPage, "", "2"), btn("3. Rest a week", () => { const t = KO.rest(c); persist(); play("bell", 0, 0.4); homePage(t); }, "", "3"),
     btn("4. Shop: gear", shopPage, "", "4"), btn("5. My record and profile", () => listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."])), "", "5"),
-    btn("6. Quick fight: an exhibition, nothing at stake", () => beforeFight(quickPage), "", "6"),
+    btn("6. Quick fight: an exhibition, off the record", () => beforeFight(quickPage), "", "6"),
     btn("0. Dojo: Karate and Jiu-Jitsu", () => dojoPage(), "", "0"),
     btn("9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => beforeFight(challengesPage), "", "9"), btn("A. Achievements and prizes: " + KO.goalsDone(c) + " of " + KO.GOALS.length + " achievements, " + KO.prizesWon(c) + " of " + KO.PRIZES.length + " prizes", () => achievementsPage(), "", "a"), btn("7. Settings", settingsPage, "", "7"),
     btn("8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => startTutorial(homePage), "", "8"), btn("Help", helpPage, "", "F1"),
@@ -280,7 +280,7 @@ function deletePage() {
 function quickPage() {
   const rng = KO.makeRng(Date.now() & 0x7fffffff);
   const picks = [["An easy opponent", 30], ["A tough opponent", 55], ["A world-class opponent", 80]].map(([label, lvl]) => btn(label, () => { const o = KO.newOpponent(rng, lvl, {}); o.circuit = lvl > 70 ? 3 : lvl > 50 ? 2 : 1; startFight(o, false, true); }));
-  page("quick", "Quick fight", [para("An exhibition: it does not count on your record and pays nothing. Rounds: " + 4 + "."), ...picks, btn("Mixed Martial Arts instead: a quick cage fight", () => mmaPage("quick")), btn("Back", homePage)], picks[0], homePage);
+  page("quick", "Quick fight", [para("An exhibition: it does not count on your record, but a win brings money and a prize, and a loss costs a little money and status. Rounds: " + 4 + "."), ...picks, btn("Mixed Martial Arts instead: a quick cage fight", () => mmaPage("quick")), btn("Back", homePage)], picks[0], homePage);
   say("Quick fight. Choose your opponent.", true);
 }
 
@@ -368,7 +368,7 @@ function afterFight() {
   const title = (f.challenge ? (f.challengeMet ? "Challenge complete! " : "Challenge not met. ") : "") + (f.result === "you" ? "You win by " + f.how + "!" : f.result === "them" ? "You lose by " + f.how + "." : "A draw.");
   const next = btn(f.sparring ? "Back to the gym" : f.challenge ? "Back to the challenges" : "Home", f.sparring ? gymPage : f.challenge ? () => groupPage(f.challenge.group, f.challenge.id) : homePage, "main");
   if (f.rewards) say(title + " " + f.rewards, true);
-  page("after", title, [para(f.summary), para("Money: $" + career.money + ". " + KO.record(career) + "."), next], next, homePage);
+  page("after", title, [para(f.summary), para("Money: $" + career.money + ". Status: " + KO.statusText(career) + ". " + KO.record(career) + "."), next], next, homePage);
   fight = null;
 }
 

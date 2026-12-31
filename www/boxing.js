@@ -79,7 +79,7 @@ var GEAR = [
 function newCareer(name, stance, seed) {
   var rng = makeRng(seed || 4242), used = {};
   var c = { version: 1, name: name || "Kid Sona", stance: stance === "southpaw" ? "southpaw" : "orthodox", power: 40, speed: 40, stamina: 40, defense: 40, chin: 45, footwork: 40,
-    money: 200, energy: 3, wins: 0, losses: 0, draws: 0, kos: 0, circuit: 0, fightInCircuit: 0, gear: [], history: [], belts: [], drills: {}, challenges: {}, goals: {}, totals: {}, prizes: {}, allWins: 0, quickWins: 0, robe: "", defenses: 0, bonusMet: 0, opponents: [], seed: seed || 4242 };
+    money: 200, energy: 3, wins: 0, losses: 0, draws: 0, kos: 0, circuit: 0, fightInCircuit: 0, gear: [], history: [], belts: [], drills: {}, challenges: {}, goals: {}, totals: {}, prizes: {}, status: 0, allWins: 0, quickWins: 0, robe: "", defenses: 0, bonusMet: 0, opponents: [], seed: seed || 4242 };
   CIRCUITS.forEach(function (ci, i) {
     for (var k = 0; k < ci.fights; k++) c.opponents.push(Object.assign(newOpponent(rng, ci.levels[0] + (ci.levels[1] - ci.levels[0]) * k / Math.max(1, ci.fights - 1), used), { circuit: i }));
   });
@@ -92,6 +92,7 @@ function fixCareer(c) {
   ["drills", "challenges", "goals", "totals", "prizes"].forEach(function (k) { if (!isObj(c[k])) c[k] = {}; });
   if (typeof c.defenses !== "number") c.defenses = 0;
   if (typeof c.bonusMet !== "number") c.bonusMet = 0;
+  if (typeof c.status !== "number") c.status = 0;
   return c;
 }
 // After the world title: a new challenger for every title defense, a little stronger each time.
@@ -117,7 +118,7 @@ function profile(c) {
   return [c.name + ", a " + c.stance + " boxer. Record: " + record(c) + ".", s + ".", "Money: $" + c.money + ". Gym sessions left before your next fight: " + c.energy + ".",
     c.gear.length ? "Your gear: " + c.gear.map(function (g) { return gearItem(g).name; }).join(", ") + "." : "No special gear yet.",
     (c.belts.length ? "Belts: " + c.belts.join(", ") + "." : "No belts yet.") + (c.defenses ? " Title defenses: " + c.defenses + "." : ""),
-    "Special fights done: " + challengesDone(c) + " of " + CHALLENGES.length + ". Achievements: " + goalsDone(c) + " of " + GOALS.length + ", rank " + goalRank(c) + ". Prizes: " + prizesWon(c) + " of " + PRIZES.length + ". Trainer's challenges met: " + (c.bonusMet || 0) + "."];
+    "Special fights done: " + challengesDone(c) + " of " + CHALLENGES.length + ". Achievements: " + goalsDone(c) + " of " + GOALS.length + ". Your status: " + statusText(c) + ". Prizes: " + prizesWon(c) + " of " + PRIZES.length + ". Trainer's challenges met: " + (c.bonusMet || 0) + "."];
 }
 function gearItem(id) { for (var i = 0; i < GEAR.length; i++) if (GEAR[i].id === id) return GEAR[i]; return null; }
 function buy(c, id) {
@@ -460,12 +461,12 @@ function finish(f) {
   if (f.quick) return ev.concat(withRewards(f, { quick: true }));
   var ci = CIRCUITS[c.circuit] || CIRCUITS[CIRCUITS.length - 1];
   var champ = careerOver(c);
-  var purse = Math.round((champ ? 15000 : ci.purse) * (f.result === "you" ? 1 : f.result === "draw" ? 0.6 : 0.4) * (f.how === "KO" || f.how === "TKO" ? 1.25 : 1));
+  var purse = Math.round((champ ? 15000 : ci.purse) * (f.result === "you" ? 1 : f.result === "draw" ? 0.6 : 0) * (f.how === "KO" || f.how === "TKO" ? 1.25 : 1));
   c.money += purse; c.energy = 3;
   if (f.result === "you") { c.wins++; if (f.how === "KO" || f.how === "TKO") c.kos++; if (champ) { c.defenses = (c.defenses || 0) + 1; c.challenger = null; } else c.fightInCircuit++; } else if (f.result === "them") c.losses++; else c.draws++;
   c.history.push({ opp: o.name, result: f.result, how: f.how, round: f.round, circuit: Math.min(c.circuit, CIRCUITS.length - 1) });
   addTotals(c, f);
-  var lines = ["Your purse: $" + purse + ". " + f.summary];
+  var lines = [(purse ? "Your purse: $" + purse + ". " : "The winner takes the purse. ") + f.summary];
   if (f.bonus) {
     if (f.bonus.goal(f)) { c.money += f.bonusPay; c.bonusMet = (c.bonusMet || 0) + 1; f.bonusMet = true; lines.push("You met your trainer's challenge: " + f.bonus.about + " $" + f.bonusPay + " extra!"); }
     else lines.push("Your trainer's challenge was not met this time: " + f.bonus.about);
@@ -478,11 +479,11 @@ function finish(f) {
     ev.push({ music: "victory" });
   } else if (f.result === "them") lines.push("You'll get a rematch. Train hard, and come back stronger.");
   f.summary = lines.join(" ");
-  return ev.concat(withRewards(f, { career: true, title: f.belt || (champ && f.result === "you") }));
+  return ev.concat(withRewards(f, { career: true, cost: (champ ? 15000 : ci.purse) / 4, title: f.belt || (champ && f.result === "you") }));
 }
 // The last words of a fight: the prize for a win, the achievements, and their sound. f.rewards is said again on the page after the fight.
 function withRewards(f, o) {
-  o.stopped = f.how === "KO" || f.how === "TKO";
+  o.stopped = f.how === "KO" || f.how === "TKO"; o.lost = f.result === "them" && !f.challengeMet;   // a challenge can be met without winning
   var w = rewards(f.career, f.rng, f.result === "you", o); f.rewards = w.text;
   if (w.text) f.summary += " " + w.text;
   return w.ev.concat([sayEv(f.summary, "color")]);
@@ -789,13 +790,19 @@ var CATEGORIES = [
   { id: "career", name: "Boxing career" }, { id: "punches", name: "Punches and defense" }, { id: "cage", name: "Mixed Martial Arts" },
   { id: "training", name: "Dojo and training" }, { id: "prizes", name: "Wins and prizes" }, { id: "last", name: "The last one" }
 ];
-function goalPoints(c) { return GOALS.reduce(function (n, g) { return n + ((c.goals || {})[g.id] ? MEDALS[medal(g)] : 0); }, 0); }
 var RANKS = [[0, "Newcomer"], [40, "Local hero"], [150, "Crowd favorite"], [350, "Contender"], [650, "Star"], [1000, "Superstar"], [1500, "Legend"]];
-function goalRank(c) { var p = goalPoints(c), r = RANKS[0][1]; RANKS.forEach(function (x) { if (p >= x[0]) r = x[1]; }); return r; }
+// Your status: one score. Wins and medals raise it, and every loss lowers it, down to nothing. Its name is what people call you.
+function statusName(c) { var p = c.status || 0, r = RANKS[0][1]; RANKS.forEach(function (x) { if (p >= x[0]) r = x[1]; }); return r; }
+function statusText(c) { return statusName(c) + ", " + count(c.status || 0, "point"); }
+// Changes the score, and tells it. n is how many points up or down.
+function moveStatus(c, n) {
+  var was = statusName(c), had = c.status || 0; c.status = Math.max(0, had + n); var d = c.status - had, now = statusName(c);
+  return (d > 0 ? "Your status goes up by " + d : d < 0 ? "You lose " + count(-d, "status point") : "You have no status left to lose") + (now === was ? "." : d > 0 ? ", and you are a " + now + " now!" : ", and drop from " + was + " to " + now + ".");
+}
 function achievementText(c) {
-  var p = goalPoints(c), next = RANKS.filter(function (x) { return x[0] > p; })[0], n = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+  var p = c.status || 0, next = RANKS.filter(function (x) { return x[0] > p; })[0], n = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
   GOALS.forEach(function (g) { if ((c.goals || {})[g.id]) n[medal(g)]++; });
-  return "Your rank: " + goalRank(c) + ", with " + p + " points." + (next ? " Next rank: " + next[1] + ", at " + next[0] + " points." : "") + " " + goalsDone(c) + " of " + GOALS.length + " achievements: " + n.bronze + " bronze, " + n.silver + " silver, " + n.gold + " gold" + (n.platinum ? ", and the platinum one" : "") + ".";
+  return "Your status: " + statusName(c) + ", with " + count(p, "point") + "." + (next ? " Next: " + next[1] + ", at " + next[0] + " points." : "") + " " + goalsDone(c) + " of " + GOALS.length + " achievements: " + n.bronze + " bronze, " + n.silver + " silver, " + n.gold + " gold" + (n.platinum ? ", and the platinum one" : "") + ".";
 }
 function categoryLines(c) {
   return CATEGORIES.map(function (k, i) { var l = GOALS.filter(function (g) { return g.cat === k.id; }), n = l.filter(function (g) { return (c.goals || {})[g.id]; }).length; return { id: k.id, name: k.name, label: (i + 1) + ". " + k.name + ": " + n + " of " + l.length + " done" }; });
@@ -833,11 +840,18 @@ function winMoney(c, rng, o) {
   var m = Math.round(rng.range(100, 200) * (o.stopped ? 1.5 : 1) / 10) * 10; c.money += m;
   return "You win $" + m + " in prize money, and have $" + c.money + " now. ";
 }
+// A loss costs money, for the doctor and the bets on you, but never more than you have.
+function lossMoney(c, rng, o) {
+  var m = Math.min(Math.max(0, c.money), o.cost ? Math.round(o.cost / 10) * 10 : Math.round(rng.range(50, 100) / 10) * 10); c.money -= m;
+  return (m ? "The loss costs you $" + m + ". You have $" + c.money + " left." : "You have no money left to lose.") + " ";
+}
 // What every fight ends with: the money and the prize when you won, and the achievements you reached. The text, and the sound that goes with it.
 function rewards(c, rng, won, o) {
   if (!PRIZES_ON) return { text: "", ev: [] };
-  var prize = won ? winMoney(c, rng, o || {}) + winPrize(c, rng, o || {}) : "", news = goalNews(c), text = [prize, news].filter(Boolean).join(" ");
-  return { text: text, ev: text ? [sndEv(news ? "achievement" : "prize", 0, 0.9)] : [] };
+  o = o || {};
+  var pts = o.title ? 40 : o.career ? 20 : 5;
+  var prize = won ? winMoney(c, rng, o) + winPrize(c, rng, o) + " " + moveStatus(c, pts) : o.lost ? lossMoney(c, rng, o) + moveStatus(c, o.career ? -20 : -5) : "", news = goalNews(c), text = [prize, news].filter(Boolean).join(" ");
+  return { text: text, ev: news || won ? [sndEv(news ? "achievement" : "prize", 0, 0.9)] : [] };
 }
 // The prize case: what you have, what is still out there, and the robes you can wear.
 function prizeLines(c) {
@@ -858,7 +872,7 @@ function goalNews(c) {
   }
   if (!got.length) return "";
   return (got.length === 1 ? "Achievement! " : got.length + " achievements! ") + got.map(function (g) { return g.name + ", " + medal(g); }).join("; ") + ". You earn $" + money + ", and " +
-    (got.length === 1 ? "your " + got[0].stat + " goes up by 1." : "a stat goes up by 1 for each.") + " Your rank: " + goalRank(c) + ", " + goalPoints(c) + " points.";
+    (got.length === 1 ? "your " + got[0].stat + " goes up by 1." : "a stat goes up by 1 for each.") + " " + moveStatus(c, got.reduce(function (n, g) { return n + MEDALS[medal(g)]; }, 0));
 }
 // One page of achievements: what is still open first, then what is done.
 function goalLines(c, cat) {
@@ -1127,14 +1141,16 @@ var HELP_TEXT = [
   "Knocked down? Press Space again and again before the referee counts to ten. Three knockdowns in one round is a technical knockout. If both are still standing at the final bell, three judges score every round.",
   "Rookie, Pro and Champion. Rookie has slow warnings and your trainer calls every punch. Pro adds distance and stamina. Champion has fast punches, feints and combinations.",
   "Challenges, key 9 on the home screen. There are " + CHALLENGES.length + " special fights in " + GROUPS.length + " groups, from first steps to world class, each with a goal, like a first-round knockout, 12 misses, 20 jabs, or winning while already hurt. The first time you meet a goal you earn money and a stat goes up by 2. They do not count on your record, and you can try them again and again.",
-  "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, the Dojo, training, and prizes, like 10 wins, 500 punches landed, or a black belt. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells you which three you are closest to.",
+  "Achievements, key A on the home screen: " + GOALS.length + " of them, for boxing, the cage, the Dojo, training, and prizes, like 10 wins, 500 punches landed, or a black belt. They count by themselves. Each one is a bronze, silver, gold or platinum medal, pays money, and raises a stat by 1. Medals raise your status. The page tells you which three you are closest to.",
   "Prizes: every fight you win brings money and a prize, in boxing, in the cage and in the Dojo, and in quick fights and challenges too. A career win pays its purse; every other win pays 100 to 300 dollars. The prize can be more money, a training session, a better stat, or one of " + PRIZES.length + " things for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best ones. Robes can be worn into the ring: choose one in the prize case.",
+  "Losing: every fight you lose costs money and status, in the ring, in the cage and in the Dojo. A career loss pays no purse, and costs a quarter of what the purse was. Any other loss costs 50 to 100 dollars. You never lose more than you have. Sparring costs nothing, and neither does a challenge you meet without winning.",
+  "Your status: one score, from Newcomer to Legend. A career win gives 20 points, a title 40, and any other win 5. Medals give 10 to 100. A career loss takes 20 points away, and any other loss 5, so you can drop back down.",
   "Your trainer's challenge: every career fight has one, like landing 10 jabs or not going down. The home screen tells you which. Meet it and you earn a quarter of the purse extra, win or lose. S in the fight tells how far you are.",
   "After the world title, the career goes on: defend your belt against new challengers, each a little stronger, as many times as you like.",
   "Delete my profile, on the home screen: removes your boxer with the record, money, gear, belts, challenges, achievements and prizes, and Dojo and cage progress. It asks first. Your settings stay. Then you can make a new boxer.",
   "Between fights: three gym sessions. The speed bag builds speed, the heavy bag power, the jump rope stamina, the mitts defense, and sparring footwork. Rest when you are out of sessions. Spend your purses in the shop on gear.",
   "The Dojo, key 0 on the home screen, has tabs for Karate and Jiu-Jitsu. Each has three lessons with a teacher, two drills, and bouts or matches against other students. In Karate: J punch, F front kick, D side kick, H roundhouse kick, and the arrows block: Up high, Left or Right in the middle, Down low. Score right after you block. In Jiu-Jitsu the arrows move: Up passes, sweeps or moves up a position, Down keeps your base or bridges, Left and Right shrimp and frame against passes. A armbar, G triangle, K kimura, N rear-naked choke, each from its own position; finish it at the top of the rising tone. When he locks one on you, press Up again and again to fight out, or Q to tap. Lessons raise Kicks and Grappling, drills and bouts use training sessions, and wins earn stripes and new belts. Fighting with just the arrow keys works here too: in Karate, when a strike is coming the arrows block, and otherwise Up is a roundhouse kick, Left a front kick, Right a side kick and Down a punch; in Jiu-Jitsu, Right goes for the submission that works from where you are, any arrow finishes it, and Down taps out when you are caught.",
-  "Mixed Martial Arts, key M on the home screen, is a career of its own beside the boxing. It is open from the start. Key 1 there is your next cage fight, 2 is Train, 3 is the Quick cage fight, and 4 is the Cage challenges. Train has three lessons with a coach, which teach every sound and key, five drills, and sparring. Cage fights are three rounds of five minutes, five rounds for the world title. The Quick cage fight is a minigame: three rounds of two minutes against anyone you choose, with nothing at stake. The punches are the boxing keys: J, K, U, I, O and M. L is a leg kick, F a kick to the body, H a head kick, T a takedown, C ties him up against the cage, and E breaks away or gets you up from the ground. The arrows defend: Left or Right slips a straight punch or a kick to the body, Down ducks a hook, blocks a body shot, checks a leg kick and sprawls against a takedown, and Up gets you away from an uppercut or a head kick. On the ground, Up moves you to a better position or covers you, J punches from the top, and A, G, K and N are the submissions, finished at the top of the rising tone with Space. If he locks one on you, press Up again and again, or Q to tap. There is a career of its own, from a regional cage show to the world cage title and its defenses, and twenty cage challenges. To begin the home screen with Mixed Martial Arts instead of boxing, choose it when you make your boxer, or in Settings.",
+  "Mixed Martial Arts, key M on the home screen, is a career of its own beside the boxing. It is open from the start. Key 1 there is your next cage fight, 2 is Train, 3 is the Quick cage fight, and 4 is the Cage challenges. Train has three lessons with a coach, which teach every sound and key, five drills, and sparring. Cage fights are three rounds of five minutes, five rounds for the world title. The Quick cage fight is a minigame: three rounds of two minutes against anyone you choose, off the record. The punches are the boxing keys: J, K, U, I, O and M. L is a leg kick, F a kick to the body, H a head kick, T a takedown, C ties him up against the cage, and E breaks away or gets you up from the ground. The arrows defend: Left or Right slips a straight punch or a kick to the body, Down ducks a hook, blocks a body shot, checks a leg kick and sprawls against a takedown, and Up gets you away from an uppercut or a head kick. On the ground, Up moves you to a better position or covers you, J punches from the top, and A, G, K and N are the submissions, finished at the top of the rising tone with Space. If he locks one on you, press Up again and again, or Q to tap. There is a career of its own, from a regional cage show to the world cage title and its defenses, and twenty cage challenges. To begin the home screen with Mixed Martial Arts instead of boxing, choose it when you make your boxer, or in Settings.",
   "Mixed Martial Arts with just the arrow keys: standing, Up is a jab, Right a right hand, Left a leg kick and Down a takedown; press twice quickly for a head kick, Up, a body kick, Right, or the cage, Left. Against the cage, Up is a knee, Right an uppercut, Down a takedown, and Left breaks away. On the ground, Up moves you up, Left goes for a submission, Right punches from the top, and Down gets you up. When something is coming at you, the arrows defend.",
   "The tutorial on the home screen teaches every sound and key, step by step, with your trainer. It is offered before your first fight.",
   "Fight with just the arrow keys: turn it on in Settings. When a punch is coming, Left and Right slip, Down ducks a hook or blocks a body shot, and Up leans back from an uppercut. Otherwise Up is a jab, Up twice quickly a jab and an uppercut, Right a right hand, Left a left hook, and Down a body shot. If you are too far away, you step in by yourself, and when you are down, any arrow helps you up. It works in the gym and the tutorial too.",
@@ -1145,7 +1161,7 @@ var HELP_TEXT = [
 
 return {
   VERSION: VERSION, NAME: NAME, LEVELS: LEVELS, STYLES: STYLES, CIRCUITS: CIRCUITS, GEAR: GEAR, PUNCHES: PUNCHES, DRILLS: DRILLS, HELP_TEXT: HELP_TEXT,
-  makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, nextText: nextText, deleteText: deleteText, TRAINER_GOALS: TRAINER_GOALS, trainerGoal: trainerGoal, GROUPS: GROUPS, groupLines: groupLines, GOALS: GOALS, PRIZES: PRIZES, CATEGORIES: CATEGORIES, setPrizes: setPrizes, rewards: rewards, prizeLines: prizeLines, prizesWon: prizesWon, wear: wear, robeText: robeText, medal: medal, goalPoints: goalPoints, goalRank: goalRank, achievementText: achievementText, categoryLines: categoryLines, nearestGoals: nearestGoals, goalsDone: goalsDone, goalNews: goalNews, goalLines: goalLines, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
+  makeRng: makeRng, newCareer: newCareer, fixCareer: fixCareer, nextOpponent: nextOpponent, careerOver: careerOver, nextText: nextText, deleteText: deleteText, TRAINER_GOALS: TRAINER_GOALS, trainerGoal: trainerGoal, GROUPS: GROUPS, groupLines: groupLines, GOALS: GOALS, PRIZES: PRIZES, CATEGORIES: CATEGORIES, setPrizes: setPrizes, rewards: rewards, prizeLines: prizeLines, prizesWon: prizesWon, wear: wear, robeText: robeText, medal: medal, statusName: statusName, statusText: statusText, achievementText: achievementText, categoryLines: categoryLines, nearestGoals: nearestGoals, goalsDone: goalsDone, goalNews: goalNews, goalLines: goalLines, record: record, profile: profile, buy: buy, rest: rest, gearItem: gearItem, newOpponent: newOpponent,
   setDamage: setDamage, CHALLENGES: CHALLENGES, challenge: challenge, challengeOpponent: challengeOpponent, challengeLines: challengeLines, challengesDone: challengesDone,
     fightArrow: fightArrow, drillArrow: drillArrow, tutorialArrow: tutorialArrow, fightDodge: fightDodge, tutorialDodge: tutorialDodge,
   newFight: newFight, fightStart: fightStart, fightTick: fightTick, fightKey: fightKey, fightStatus: fightStatus, fightButtons: fightButtons, autoFight: autoFight,

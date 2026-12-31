@@ -91,7 +91,7 @@ boxing or with the cage; you can always do both.
    and all-rounders. After that you defend your title as often as you like.
 2. **Train:** three lessons with a coach that teach every sound and key; five drills (pad work,
    defense on your feet, the sprawl, ground defense, and everything at once); and sparring.
-3. **Quick cage fight:** a minigame, with nothing at stake: three rounds of two minutes against an
+3. **Quick cage fight:** a minigame, off the record: three rounds of two minutes against an
    easy, tough or world-class opponent, a style you choose, or a surprise. Quick fight, key 6 on
    the home screen, leads there too.
 4. **Cage challenges:** twenty cage fights with a goal, like a win by submission, 12 leg kicks,
@@ -135,7 +135,7 @@ Key A on the home screen.
 
 - **Achievements:** 92 of them, for boxing, the cage, the Dojo, training, and prizes. They count
   by themselves. Each is a bronze, silver, gold or platinum medal, pays money, and raises a stat
-  by 1. Medals give points, and points raise your rank, from Newcomer to Legend. The page tells
+  by 1. Medals raise your status. The page tells
   you which three you are closest to. Punches and wins of every kind are counted from version
   1.7.0 on; career wins, knockouts and belts from before count too.
 - **Money and prizes:** every fight you win brings both, in the ring, in the cage and in the Dojo,
@@ -143,6 +143,12 @@ Key A on the home screen.
   100 to 300 dollars. The prize is more money, a training session, a better stat, or one of 34 things
   for your prize case, common, rare or legendary. Career wins, knockouts and titles bring the best
   ones. Robes can be worn into the ring, and the announcer tells everyone.
+
+- **Losing:** every fight you lose costs money and status. A career loss pays no purse, and costs
+  a quarter of what the purse was; any other loss costs 50 to 100 dollars. You never lose more
+  than you have. Sparring costs nothing, and neither does a challenge you meet without winning.
+- **Status:** one score, from Newcomer to Legend. Wins and medals raise it, and every loss lowers
+  it, so you can drop back down. The home screen tells you where you stand.
 
 ## Delete your profile
 

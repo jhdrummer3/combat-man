@@ -416,7 +416,7 @@ function endBout(s, result, how) {
   c.energy = Math.max(0, c.energy - 1);
   var head = result === "you" ? "You win" : result === "them" ? "You lose" : "A draw";
   s.summary = head + (how ? " by " + how : "") + ", " + s.you + " to " + s.them + ". " + lines.join(" ") + " " + cap(k) + " is " + c[k] + ". Training sessions left before your next fight: " + c.energy + ".";
-  var w = K.rewards(c, s.rng, result === "you", { stopped: how === "submission" }); if (w.text) s.summary += " " + w.text;
+  var w = K.rewards(c, s.rng, result === "you", { lost: result === "them", stopped: how === "submission" }); if (w.text) s.summary += " " + w.text;
   return [sndEv("bell_end", 0, 0.8)].concat(w.ev, [sayEv(s.summary, "ref")]);
 }
 

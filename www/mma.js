@@ -79,7 +79,7 @@ function tabText(c) {
 // What you can do in Mixed Martial Arts. Both front ends show the same pages, in this order.
 var SECTIONS = [
   { id: "train", name: "Train", about: "Lessons with your coach, drills, and sparring. Drills and sparring use a training session." },
-  { id: "quick", name: "Quick cage fight", about: "A minigame: three rounds of two minutes, nothing at stake. It does not count on your record, but a win still brings money and a prize." },
+  { id: "quick", name: "Quick cage fight", about: "A minigame: three rounds of two minutes. It does not count on your record, but a win brings money and a prize, and a loss costs a little money and status." },
   { id: "challenges", name: "Cage challenges", about: "Cage fights with a goal. The first time you meet it, you earn money and a stat goes up by 2. They do not count on your record." }
 ];
 function sectionOf(kind) { return kind === "fight" ? "" : kind === "quick" ? "quick" : kind === "challenge" ? "challenges" : "train"; }
@@ -278,7 +278,7 @@ function start(s) {
     sayEv("Ladies and gentlemen, welcome to " + s.org.venue + "! " + s.rounds + " rounds of mixed martial arts, in the cage!", "ring"),
     sayEv("Fighting out of the blue corner, " + (s.challenge ? "" : "with " + o.wins + " wins and " + o.losses + " losses, ") + o.name + "... " + o.nick + "!", "ring"),
     sayEv("And out of the red corner, " + K.robeText(c) + (s.challenge ? "" : "with " + m.wins + " wins and " + m.losses + " losses, ") + c.name + "!", "ring"),
-    sayEv("He is a" + (/^[aeiou]/.test(STYLES[o.style].name) ? "n " : " ") + STYLES[o.style].name + ". " + STYLES[o.style].talk + (s.challenge ? " Your challenge: " + s.challenge.name + ". " + s.challenge.about + " It does not count on your record." : s.kind === "quick" ? " An exhibition: three short rounds, nothing at stake. Have fun." : ""), "trainer")];
+    sayEv("He is a" + (/^[aeiou]/.test(STYLES[o.style].name) ? "n " : " ") + STYLES[o.style].name + ". " + STYLES[o.style].talk + (s.challenge ? " Your challenge: " + s.challenge.name + ". " + s.challenge.about + " It does not count on your record." : s.kind === "quick" ? " An exhibition: three short rounds, off the record. Have fun." : ""), "trainer")];
 }
 function startRound(s) {
   s.phase = "round"; s.clock = 0; s.ten = false; s.pos = "stand"; s.hold = null; s.attack = null; s.lock = null; s.mine = null; s.still = 0; s.next = s.t + 2.4;
@@ -623,8 +623,8 @@ function finish(s, result, how, why) {
   if (s.challenge) lines.push(challengeEnd(s));
   else if (s.kind === "quick") lines.push("That was an exhibition, so nothing changes on your record.");
   else {
-    var champ = champion(c), O = ORGS[m.org] || ORGS[ORGS.length - 1], purse = Math.round(O.purse * (result === "you" ? 1 : result === "draw" ? 0.6 : 0.4) * (stopped && result === "you" ? 1.25 : 1));
-    c.money += purse; c.energy = 3; lines.push("Your purse: $" + purse + ".");
+    var champ = champion(c), O = ORGS[m.org] || ORGS[ORGS.length - 1], purse = Math.round(O.purse * (result === "you" ? 1 : result === "draw" ? 0.6 : 0) * (stopped && result === "you" ? 1.25 : 1));
+    c.money += purse; c.energy = 3; lines.push(purse ? "Your purse: $" + purse + "." : "The winner takes the purse."); s.cost = O.purse / 4;
     m.history.push({ opp: o.name, result: result, how: HOW[how] || how, round: s.round });
     if (result === "you") {
       m.wins++; if (HOW[how]) m.kos++; if (how === "submission") m.subs++; gain(c, "kicks", 1); gain(c, "grappling", 1);
@@ -632,7 +632,7 @@ function finish(s, result, how, why) {
       else if (++m.fight >= O.fights) { s.wonTitle = true; m.belts.push(O.belt); m.org++; m.fight = 0; lines.push("You win " + O.belt + "! " + (m.org >= ORGS.length ? "You are the champion of the world, in the cage! Now defend your title: new challengers are waiting." : "Next: " + ORGS[m.org].name + ", " + ORGS[m.org].rounds + " rounds a fight.")); }
     } else if (result === "them") { m.losses++; lines.push(champ ? "He beat you tonight, but your contract gives you a rematch before the belt changes hands. Train hard!" : "You'll get a rematch. Train, and come back stronger."); } else { m.draws++; lines.push("You will fight him again."); }
   }
-  var w = K.rewards(c, s.rng, result === "you", { career: s.kind === "fight", title: !!s.wonTitle, stopped: stopped, quick: s.kind === "quick" });
+  var w = K.rewards(c, s.rng, result === "you", { career: s.kind === "fight", lost: result === "them" && !s.met, cost: s.cost, title: !!s.wonTitle, stopped: stopped, quick: s.kind === "quick" });
   if (w.text) lines.push(w.text);
   s.summary = lines.join(" "); ev = ev.concat(w.ev); ev.push(sayEv(s.summary, "color"));
   return ev;

@@ -304,13 +304,13 @@ test("achievements count by themselves and pay once", () => {
   c.allWins = 500; c.quickWins = 99; KO.PRIZES.forEach(p => { c.prizes[p.id] = 1; }); ["speedbag", "heavybag", "rope", "mitts"].forEach(k => { c.drills[k] = 95; });
   c.dojo = { karate: { belt: 6, wins: 9, lessons: { a: 1, b: 1, c: 1 }, drills: { a: 95, b: 95 } }, jiujitsu: { belt: 4, wins: 9, lessons: { a: 1, b: 1, c: 1 }, drills: { a: 95, b: 95 } } };
   c.mma = { wins: 20, kos: 9, subs: 9, belts: ["a", "b", "c"], defenses: 9, lessons: { a: 1, b: 1, c: 1 }, drills: {}, challenges: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["x" + i, true])) };
-  KO.goalNews(c); assert(c.goals["everything" + (KO.GOALS.length - 1)], "the last one, when all the others are done"); assert.strictEqual(KO.goalRank(c), "Legend"); assert.strictEqual(KO.goalLines(c).open.join("; "), ""); assert(c.power <= 99);
+  KO.goalNews(c); assert(c.goals["everything" + (KO.GOALS.length - 1)], "the last one, when all the others are done"); assert.strictEqual(KO.statusName(c), "Legend"); assert.strictEqual(KO.goalLines(c).open.join("; "), ""); assert(c.power <= 99);
 });
 test("the achievements page: medals, points, ranks, kinds, and what is closest", () => {
-  const c = KO.newCareer("Kid", "orthodox", 5); assert.strictEqual(KO.goalRank(c), "Newcomer"); assert(/0 points\. Next rank: Local hero/.test(KO.achievementText(c)));
+  const c = KO.newCareer("Kid", "orthodox", 5); assert.strictEqual(KO.statusName(c), "Newcomer"); assert(/0 points\. Next: Local hero/.test(KO.achievementText(c)));
   assert.strictEqual(KO.categoryLines(c).length, KO.CATEGORIES.length); let n = 0; for (const k of KO.CATEGORIES) { const l = KO.goalLines(c, k.id); assert(l.open.length, k.id); n += l.open.length; } assert.strictEqual(n, KO.GOALS.length, "every one has a page");
   for (const w of ["bronze", "silver", "gold", "platinum"]) assert(KO.GOALS.some(g => KO.medal(g) === w), w);
-  c.wins = 4; KO.goalNews(c); const near = KO.nearestGoals(c); assert.strictEqual(near.length, 3); assert(/Rising star.*You have 4/.test(near[0]), near[0]); assert(KO.goalPoints(c) > 0);
+  c.wins = 4; KO.goalNews(c); const near = KO.nearestGoals(c); assert.strictEqual(near.length, 3); assert(/Rising star.*You have 4/.test(near[0]), near[0]); assert(c.status > 0, "medals raise the status");
 });
 test("prizes: one for every win, none for a loss, no doubles, and robes to wear", () => {
   const seen = {}, c = KO.newCareer("Kid", "orthodox", 6); let kinds = { thing: 0, money: 0, session: 0, stat: 0 };
@@ -323,9 +323,21 @@ test("prizes: one for every win, none for a loss, no doubles, and robes to wear"
 });
 test("every win pays money: the purse in the career, prize money everywhere else, and nothing for a loss", () => {
   for (let i = 0; i < 60; i++) for (const o of [{ quick: true }, {}, { stopped: true }]) { const c = KO.newCareer("Kid", "orthodox", 6), m = c.money, w = KO.rewards(c, KO.makeRng(i + 1), true, o), got = +(/You win \$(\d+) in prize money/.exec(w.text) || [])[1]; assert(got >= (o.stopped ? 150 : 100) && got <= (o.stopped ? 300 : 200), w.text); assert(c.money >= m + got); assert(new RegExp("have \\$" + (m + got) + " now").test(w.text), w.text); }
-  const c = KO.newCareer("Kid", "orthodox", 6), m = c.money; KO.rewards(c, KO.makeRng(2), false, { quick: true }); assert.strictEqual(c.money, m);
+  const c = KO.newCareer("Kid", "orthodox", 6), m = c.money; KO.rewards(c, KO.makeRng(2), false, { quick: true }); assert.strictEqual(c.money, m, "a draw costs nothing");
   const f = knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 5 })); assert(/Your purse: \$/.test(f.summary) && !/in prize money/.test(f.summary) && c.money > m);
 });
+const lose = f => { KO.fightStart(f); f.phase = "down"; f.down = f.you; f.count = 9; f.countNext = 0; KO.fightTick(f, 0.01, false); assert(f.over && f.result === "them"); return f; };
+test("a loss costs money and status, in every kind of fight, and never more than you have", () => {
+  const c = KO.newCareer("Kid", "orthodox", 6); KO.fightStart(KO.newFight(c, KO.nextOpponent(c), {})); c.money = 1000; c.status = 45;
+  let f = lose(KO.newFight(c, KO.nextOpponent(c), { seed: 5 })); assert.strictEqual(c.money, 960, f.summary); assert.strictEqual(c.status, 25); assert(/The winner takes the purse/.test(f.summary) && /costs you \$40\. You have \$960 left/.test(f.rewards) && /lose 20 status points, and drop from Local hero to Newcomer/.test(f.rewards), f.summary); assert(!/You win a prize/.test(f.summary));
+  const q = KO.newFight(c, KO.newOpponent(KO.makeRng(1), 30, {}), { rounds: 4 }); q.quick = true; lose(q); assert(c.money <= 910 && c.money >= 860); assert.strictEqual(c.status, 20);
+  const m = c.money; lose(KO.newFight(c, KO.challengeOpponent("firstko"), { challenge: "firstko", seed: 1 })); assert(c.money < m && c.status === 15);
+  c.money = 10; c.status = 3; f = lose(KO.newFight(c, KO.nextOpponent(c), { seed: 6 })); assert(c.money === 0 && c.status === 0 && /lose 3 status points/.test(f.rewards)); f = lose(KO.newFight(c, KO.nextOpponent(c), { seed: 7 })); assert(c.money === 0 && /no money left to lose/.test(f.rewards) && /no status left to lose/.test(f.rewards));
+  c.money = 500; c.status = 50; KO.rewards(c, KO.makeRng(3), false, {}); assert(c.money === 500 && c.status === 50, "a draw costs nothing");
+  const s = KO.newFight(c, KO.challengeOpponent("jabmaster"), { challenge: "jabmaster", seed: 1 }); s.stats.landed.jab = 20; s.scores = [[[9, 10], [9, 10]], [[9, 10], [9, 10]], [[9, 10], [9, 10]]]; KO.fightStart(s); s.phase = "decision"; s.wait = 0; const before = c.money; KO.fightTick(s, 0.01, false); assert(s.over && s.result === "them" && s.challengeMet && c.money === before + 300 && !/costs you/.test(s.summary), "a challenge met without winning costs nothing: " + s.summary);
+  const old = JSON.parse(JSON.stringify(c)); delete old.status; assert.strictEqual(KO.fixCareer(old).status, 0);
+});
+test("a win raises the status", () => { const c = KO.newCareer("Kid", "orthodox", 6); c.status = 30; const w = KO.rewards(c, KO.makeRng(4), true, { career: true }); assert(c.status >= 50 && /Your status goes up by 20, and you are a Local hero now!/.test(w.text), w.text); });
 test("prizes come at the end of real fights: career, quick and special", () => {
   const c = KO.newCareer("Kid", "orthodox", 9), end = f => { const ev = KO.fightTick(f, 0, false); return ev; }; void end;
   const f = knockOut(KO.newFight(c, KO.nextOpponent(c), { seed: 5 })); assert(/You win a prize/.test(f.summary) && /Achievement|achievements/.test(f.rewards)); assert.strictEqual(c.allWins, 1);

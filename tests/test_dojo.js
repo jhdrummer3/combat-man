@@ -146,7 +146,7 @@ test("a win in the Dojo brings a prize, a loss does not", () => {
   for (let i = 0; i < 40 && !(won && lost); i++) for (const good of [true, false]) {
     const c = KO.newCareer("Kid", "orthodox", 3), s = DOJO.newSession(c, "karate", "bout", "", { seed: i + 4 }); DOJO.start(s); s.you = good ? 8 : 0; s.them = good ? 0 : 8; s.phase = "go"; s.clock = s.len + 1;
     for (let n = 0; n < 400 && !s.over; n++) DOJO.tick(s, 0.1, false);
-    assert(s.over); if (s.result === "you") { won++; assert(/You win a prize/.test(s.summary) && c.allWins === 1, s.summary); } else { lost++; assert(!/prize/.test(s.summary)); }
+    assert(s.over); if (s.result === "you") { won++; assert(/You win a prize/.test(s.summary) && c.allWins === 1, s.summary); } else { lost++; assert(!/prize/.test(s.summary) && (s.result !== "them" || (/The loss costs you/.test(s.summary) && c.money < 200)), s.summary); }
   }
   assert(won && lost);
 });

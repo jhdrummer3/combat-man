@@ -59,8 +59,8 @@ test("the career: win every fight, three belts, purses, and then the challenges"
   const back = MMA.fix(JSON.parse(JSON.stringify(c))); assert.strictEqual(MMA.record(back), MMA.record(c), "a saved career loads the same");
 });
 test("losing means a rematch, and an old save without MMA opens", () => {
-  const c = career(), o = MMA.nextOpponent(c).name, s = MMA.newSession(c, "fight", "", { seed: 3, level: "Champion" }); MMA.autoFight(s, 0, "nothing");
-  assert.strictEqual(s.result, "them"); assert.strictEqual(c.mma.losses, 1); assert.strictEqual(MMA.nextOpponent(c).name, o);
+  const c = career(), had = c.money, o = MMA.nextOpponent(c).name, s = MMA.newSession(c, "fight", "", { seed: 3, level: "Champion" }); MMA.autoFight(s, 0, "nothing");
+  assert.strictEqual(s.result, "them"); assert.strictEqual(c.mma.losses, 1); assert.strictEqual(c.money, had - 130 > 0 ? had - 130 : 0, "a cage loss costs a quarter of the purse"); assert(/The winner takes the purse/.test(s.summary)); assert.strictEqual(MMA.nextOpponent(c).name, o);
   const old = KO.newCareer("Old", "orthodox", 9); delete old.mma; delete old.dojo; assert(/Next cage fight/.test(MMA.tabText(MMA.fix(old))), "open to everyone, from the start"); delete old.mma.drills; delete old.mma.defenses; MMA.fix(old); assert(MMA.menu(old, "train").length === 9 && old.mma.defenses === 0);
 });
 test("every challenge can be met, pays once, and does not count on the record", () => {
@@ -115,7 +115,7 @@ test("the drills: perfect answers with the keys and with just the arrows, mistak
   }
 });
 test("the quick cage fight: against anyone, nothing at stake", () => {
-  for (const q of MMA.QUICK) for (let i = 0; i < 6; i++) { const c = career(45), before = JSON.stringify([c.mma, c.wins, c.history]), s = MMA.newSession(c, "quick", q.id, { seed: i + 3, level: "Pro" }); assert(s.rounds === 3 && s.len === 120); if (q.style) assert.strictEqual(s.opp.style, q.style); MMA.autoFight(s, 0.7, "mix"); assert(s.over && /exhibition/.test(s.summary)); assert.strictEqual(JSON.stringify([c.mma, c.wins, c.history]), before, "the record stays"); assert.strictEqual(/You win a prize/.test(s.summary), s.result === "you", "a prize for a win"); }
+  for (const q of MMA.QUICK) for (let i = 0; i < 6; i++) { const c = career(45), before = JSON.stringify([c.mma, c.wins, c.history]), s = MMA.newSession(c, "quick", q.id, { seed: i + 3, level: "Pro" }); assert(s.rounds === 3 && s.len === 120); if (q.style) assert.strictEqual(s.opp.style, q.style); MMA.autoFight(s, 0.7, "mix"); assert(s.over && /exhibition/.test(s.summary)); assert.strictEqual(JSON.stringify([c.mma, c.wins, c.history]), before, "the record stays"); assert.strictEqual(/You win a prize/.test(s.summary), s.result === "you", "a prize for a win"); assert.strictEqual(/The loss costs you/.test(s.summary), s.result === "them"); }
 });
 test("the cage champion defends the title again and again", () => {
   const c = career(97); let n = 0; while (!MMA.champion(c) && n++ < 40) MMA.autoFight(MMA.newSession(c, "fight", "", { seed: n, level: "Rookie" }), 1, "mix");

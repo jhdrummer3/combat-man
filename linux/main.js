@@ -444,12 +444,12 @@ class Win {
     const cage = this.S.sport === "mma", cageB = this.button("_M. Mixed Martial Arts: train, fight, and quick cage fights", () => this.mmaPage(), "Key M");
     if (cage) cageB.get_style_context().add_class("main");
     const hist = c.history.length ? c.history.map((h, i) => (i + 1) + ". " + (h.result === "you" ? "Won" : h.result === "them" ? "Lost" : "Drew") + " against " + h.opp + " by " + h.how + " in round " + h.round + ".") : ["No fights yet."];
-    const items = [this.label(KO.record(c) + ". $" + c.money + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), cage ? cageB : null, fightB, cage ? null : cageB,
+    const items = [this.label(KO.record(c) + ". $" + c.money + ". Status: " + KO.statusText(c) + ". Gym sessions before the fight: " + c.energy + ".", "money", true), goals ? this.label(goals, "", true) : null, this.label(next, "", true), cage ? cageB : null, fightB, cage ? null : cageB,
       this.button("_2. Gym: train (" + c.energy + " sessions left)", () => this.gymPage(), "Key 2"),
       this.button("_3. Rest a week", () => { const t = KO.rest(c); this.persist(); this.homePage(t); }, "Key 3"),
       this.button("_4. Shop: gear", () => this.shopPage(), "Key 4"),
       this.button("_5. My record and profile", () => this.listPage("My boxer", KO.profile(c).concat(DOJO.profileLines(c), MMA.profileLines(c), ["", "Fight history:"], hist)), "Key 5"),
-      this.button("_6. Quick fight: an exhibition, nothing at stake", () => this.beforeFight(() => this.quickPage()), "Key 6"),
+      this.button("_6. Quick fight: an exhibition, off the record", () => this.beforeFight(() => this.quickPage()), "Key 6"),
       this.button("_0. Dojo: Karate and Jiu-Jitsu", () => this.dojoPage(), "Key 0"),
       this.button("_9. Challenges: " + KO.challengesDone(c) + " of " + KO.CHALLENGES.length + " special fights done", () => this.beforeFight(() => this.challengesPage()), "Key 9"),
       this.button("_8. Tutorial: learn to box, step by step, with your trainer" + (c.tutorial ? "" : " (start here!)"), () => this.startTutorial(() => this.homePage()), "Key 8"),
@@ -508,7 +508,7 @@ class Win {
   quickPage() {
     const rng = KO.makeRng(Date.now() & 0x7fffffff);
     const picks = [["An _easy opponent", 30], ["A _tough opponent", 55], ["A _world-class opponent", 80]].map(([label, lvl]) => this.button(label, () => { const o = KO.newOpponent(rng, lvl, {}); o.circuit = lvl > 70 ? 3 : lvl > 50 ? 2 : 1; this.startFight(o, false, true); }));
-    this.page("quick", "Quick fight", [this.label("An exhibition: it does not count on your record and pays nothing. 4 rounds.")].concat(picks, [this.button("_Mixed Martial Arts instead: a quick cage fight", () => this.mmaPage("quick")), this.button("_Back", () => this.homePage())]), picks[0], () => this.homePage());
+    this.page("quick", "Quick fight", [this.label("An exhibition: it does not count on your record, but a win brings money and a prize, and a loss costs a little money and status. 4 rounds.")].concat(picks, [this.button("_Mixed Martial Arts instead: a quick cage fight", () => this.mmaPage("quick")), this.button("_Back", () => this.homePage())]), picks[0], () => this.homePage());
     this.say("Quick fight. Choose your opponent.", true);
   }
   // ---- Fights and drills share the same screen layout
@@ -659,7 +659,7 @@ class Win {
     const next = this.button(f.sparring ? "_Back to the gym" : f.challenge ? "_Back to the challenges" : "_Home", () => f.sparring ? this.gymPage() : f.challenge ? this.groupPage(f.challenge.group, f.challenge.id) : this.homePage());
     next.get_style_context().add_class("main");
     if (f.rewards) this.say(title + " " + f.rewards, true);
-    this.page("after", title, [this.label(f.summary, "", true), this.label("Money: $" + this.career.money + ". " + KO.record(this.career) + ".", "money", true), next], next, () => this.homePage());
+    this.page("after", title, [this.label(f.summary, "", true), this.label("Money: $" + this.career.money + ". Status: " + KO.statusText(this.career) + ". " + KO.record(this.career) + ".", "money", true), next], next, () => this.homePage());
   }
   // ---- The gym and the shop
   gymPage(note) {
